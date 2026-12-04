@@ -119,6 +119,37 @@ extern uint32_t get_tick(void);
 /* Global calibration data - loaded once in hw_init, used by radio/power */
 calibration_t cal_data;
 
+/* Boot-stage marker: a coloured square on the top row proves how far boot got. */
+static void diag_stage(uint8_t n)
+{
+    static const uint16_t col[] = { 0xF800, 0xFFE0, 0x07E0, 0x07FF, 0x001F, 0xF81F, 0xFFFF };
+    lcd_fill_rect((uint16_t)(n * 12), 0, 10, 6, col[n % 7]);
+}
+
+static void diag_hex(char *p, uint32_t v, int digits)
+{
+    for (int i = digits - 1; i >= 0; i--) {
+        p[i] = "0123456789ABCDEF"[v & 15];
+        v >>= 4;
+    }
+}
+
+/* Live input readout at the bottom of the screen. */
+static void task_diag(void)
+{
+    static uint32_t runs;
+    char s[40];
+    runs++;
+    s[0] = 'T'; diag_hex(&s[1], runs, 4);
+    s[5] = ' '; s[6] = 'B'; diag_hex(&s[7], (GPIOB->IDR >> 4) & 3, 1);
+    s[8] = ' '; s[9] = 'E'; diag_hex(&s[10], GPIOE->IDR & 1, 1);
+    s[11] = ' '; s[12] = 'C'; diag_hex(&s[13], GPIOC->IDR & 15, 1);
+    s[14] = ' '; s[15] = 'D'; diag_hex(&s[16], (GPIOD->IDR >> 4) & 15, 1);
+    s[17] = ' '; s[18] = 'V'; diag_hex(&s[19], adc_read_battery(), 2);
+    s[21] = 0;
+    lcd_draw_string(0, 312, s, 0xFFFF, 0x0000);
+}
+
 /* Forward declarations ------------------------------------------------ */
 static void hw_init(void);
 static void app_init(void);
@@ -568,9 +599,11 @@ int main(void)
 
     /* Bring up hardware peripherals */
     hw_init();
+    diag_stage(0);
 
     /* Initialize application-layer modules and register scheduler tasks */
     app_init();
+    diag_stage(1);
 
     /* ================================================================
      * POST-INIT AUDIO TESTS
@@ -702,6 +735,7 @@ int main(void)
     }
 
     /* Main loop - never returns */
+    diag_stage(2);
     dbg_puts("[DBG] entering scheduler\n");
     sched_run();
 
@@ -1051,6 +1085,7 @@ static void app_init(void)
      * ================================================================ */
     dbg_puts("[DBG] registering scheduler tasks...\n");
 
+    sched_register("diag",      task_diag,             250);
     sched_register_input("encoder",   task_encoder,          TICK_ENCODER_MS);
     sched_register_input("keypad",    task_keypad,           TICK_KEYPAD_MS);
     sched_register_input("buttons",   task_buttons,          TICK_BUTTONS_MS);
