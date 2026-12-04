@@ -211,7 +211,7 @@ static void task_keypad(void)
             dbg_puts("[KEY] repeat: ");
             dbg_puts(kn);
             dbg_puts("\n");
-            event_post(EVT_KEY_PRESS, evt.key);
+            event_post(EVT_KEY_LONG_PRESS, evt.key);
             break;
         default:
             break;
@@ -290,6 +290,51 @@ static void task_buttons(void)
     }
 }
 
+/* Consumes queued input events and routes them to the radio UI logic.
+ * Without this task key/encoder/PTT events are posted but never handled. */
+static void task_events(void)
+{
+    static uint8_t long_key = 0xFF;
+    event_t e;
+    int guard = 16;
+
+    while (guard-- > 0 && event_poll(&e)) {
+        switch (e.type) {
+        case EVT_KEY_PRESS:
+            long_key = 0xFF;
+            radio_handle_key((uint8_t)e.param, KEY_EVT_PRESS);
+            break;
+        case EVT_KEY_RELEASE:
+            long_key = 0xFF;
+            radio_handle_key((uint8_t)e.param, KEY_EVT_RELEASE);
+            break;
+        case EVT_KEY_LONG_PRESS:
+            if (long_key != (uint8_t)e.param) {
+                long_key = (uint8_t)e.param;
+                radio_handle_key((uint8_t)e.param, KEY_EVT_REPEAT);
+            }
+            break;
+        case EVT_ENCODER_CW:
+            radio_handle_encoder(1);
+            break;
+        case EVT_ENCODER_CCW:
+            radio_handle_encoder(-1);
+            break;
+        default:
+            break;
+        }
+    }
+}
+
+static void task_tot(void)
+{
+    radio_tot_poll();
+}
+
+static void task_dtmf_rx(void)
+{
+    radio_dtmf_decode_poll();
+}
 static void task_gps(void)
 {
     gps_process();
@@ -782,7 +827,8 @@ static void hw_init(void)
     IWDG_FEED();
 
     /* SI4732 broadcast receiver (GPIOB bit-bang I2C) ----------------- */
-    dbg_puts("[DBG] si4732_init SKIPPED (radio disabled)\n");
+    dbg_puts("[DBG] si4732_init...\n");
+    si4732_init();
     IWDG_FEED();
 
     /* UARTs ---------------------------------------------------------- */
@@ -1009,11 +1055,18 @@ static void app_init(void)
     sched_register("keypad",    task_keypad,           TICK_KEYPAD_MS);
     sched_register("buttons",   task_buttons,          TICK_BUTTONS_MS);
     sched_register("pwr_btn",   power_button_poll,     TICK_POWER_BTN_MS);
+    sched_register("events",    task_events,           10);
+    sched_register("scanner",   scanner_poll,          10);
+    sched_register("vox",       vox_poll,              20);
+    sched_register("xband",     crossband_poll,        50);
+    sched_register("tot",       task_tot,              1000);
+    sched_register("dtmf_rx",   task_dtmf_rx,          20);
     sched_register("display",   display_update,        TICK_DISPLAY_MS);
     sched_register("gps",       task_gps,              TICK_GPS_MS);
     sched_register("dualwatch", radio_dual_watch_poll, TICK_DUALWATCH_MS);
     sched_register("battery",   power_poll,            TICK_BATTERY_MS);
     sched_register("audio",     audio_poll,            TICK_AUDIO_MS);
+    sched_register("rx_audio",  audio_rx_poll,         20);
     sched_register("cps",       task_cps,              TICK_CPS_MS);
 
     dbg_puts("[DBG] app_init complete\n");

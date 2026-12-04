@@ -26,6 +26,8 @@
 #include "drivers/gpio.h"
 #include "rt950_pinmap.h"
 #include "app/settings.h"
+#include "app/radio.h"
+#include "app/vfo.h"
 
 extern uint32_t get_tick(void);
 
@@ -283,4 +285,27 @@ void audio_speaker_mute(void)
 void audio_speaker_unmute(void)
 {
     gpio_clear_pin(SPK_MUTE_PORT, SPK_MUTE_PIN);   /* PE1 LOW = unmuted */
+}
+
+/* ========================================================================
+ *  RX audio gate - the speaker amplifier (PB8) is switched off after every
+ *  beep, so receive audio would stay silent.  While no tone is playing and
+ *  we are not transmitting, enable the amplifier whenever the receiving
+ *  chip has its squelch open and keep the speaker unmuted.
+ * ======================================================================== */
+
+void audio_rx_poll(void)
+{
+    if (tone_active || radio_is_transmitting())
+        return;
+
+    const vfo_state_t *vs = vfo_get_state(radio_get_rx_vfo());
+    uint8_t open = bk4829_is_squelch_open(vs->chip) ? 1 : 0;
+
+    gpio_set_pin(BEEP_SW_PORT, BEEP_SW_PIN);        /* radio audio path */
+    gpio_clear_pin(SPK_MUTE_PORT, SPK_MUTE_PIN);    /* speaker unmuted */
+    if (open)
+        gpio_set_pin(AMP_EN_PORT, AMP_EN_PIN);
+    else
+        gpio_clear_pin(AMP_EN_PORT, AMP_EN_PIN);
 }

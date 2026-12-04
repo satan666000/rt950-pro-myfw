@@ -47,6 +47,7 @@ void audio_beep_freq(uint16_t freq_x10, uint16_t duration_ms);
 
 /* Call from super_loop at >=100 Hz to manage tone duration and sequences */
 void audio_poll(void);
+void audio_rx_poll(void);
 
 /*
  * Speaker mute/unmute for TX path control.
