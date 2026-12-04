@@ -57,7 +57,7 @@ static const uint16_t col_set[] = {
  * OEM: delay_short(10) @ 0x08013020, 0x08013056. */
 static void scan_delay(void)
 {
-    volatile uint32_t n = 10;
+    volatile uint32_t n = 600;
     while (n--)
         ;
 }

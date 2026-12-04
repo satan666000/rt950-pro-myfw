@@ -162,7 +162,8 @@ static void task_diag(void)
     t[11] = ' '; t[12] = 'M'; diag_hex(&t[13], (uint32_t)menu_get_state(), 1);
     t[14] = ' '; t[15] = 'X'; diag_hex(&t[16], (uint32_t)radio_is_transmitting(), 1);
     t[17] = ' '; t[18] = 'P'; diag_hex(&t[19], diag_press, 2);
-    t[21] = 0;
+    t[21] = ' '; t[22] = 'S'; diag_hex(&t[23], keypad_scan(), 2);
+    t[25] = 0;
     lcd_draw_string(0, 302, t, 0xFFFF, 0x0000);
 }
 
