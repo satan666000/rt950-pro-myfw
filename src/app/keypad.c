@@ -159,7 +159,8 @@ uint8_t keypad_scan(void)
 
         /* Restore idle state before returning */
         gpio_set_pin(KBD_COL_PORT, KBD_COL_MASK);
-        return (uint8_t)(col * 4 + row);
+        /* Physical layout is transposed vs. col*4+row: p = row*4+col */
+        return (uint8_t)(col < 4 ? row * 4 + col : col * 4 + row);
     }
 
     /* No key found - restore idle */
