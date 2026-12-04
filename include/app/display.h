@@ -117,6 +117,7 @@ void display_draw_text(uint16_t x, uint16_t y, const char *str, uint16_t fg, uin
 /*
  * display_draw_hline - Draw a horizontal line of 1-pixel thickness.
  */
+void display_fill_rect(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t color);
 void display_draw_hline(uint16_t x, uint16_t y, uint16_t w, uint16_t color);
 
 /*

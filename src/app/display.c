@@ -33,6 +33,75 @@
 #include "drivers/bk4829.h"
 #include <stdarg.h>
 
+/*
+ * Flicker-free redraw: each main-screen section is first "drawn" in a dry
+ * run that only hashes the draw calls; the real draw happens only when the
+ * hash differs from the last one drawn. Primitives are wrapped below.
+ */
+static uint8_t  sec_dry;
+static uint32_t sec_hash;
+
+static void sec_mix(uint32_t v)
+{
+    sec_hash = (sec_hash ^ v) * 16777619u;
+}
+
+static void sec_fill_rect(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t c)
+{
+    if (sec_dry) {
+        sec_mix(x); sec_mix(y); sec_mix(w); sec_mix(h); sec_mix(c);
+        return;
+    }
+    lcd_fill_rect(x, y, w, h, c);
+}
+
+static void sec_draw_string(font_id_t f, uint16_t x, uint16_t y,
+                            const char *s, uint16_t fg, uint16_t bg)
+{
+    if (sec_dry) {
+        sec_mix((uint32_t)f); sec_mix(x); sec_mix(y); sec_mix(fg); sec_mix(bg);
+        while (*s) sec_mix((uint8_t)*s++);
+        sec_mix(0xFF);
+        return;
+    }
+    font_draw_string(f, x, y, s, fg, bg);
+}
+
+#define lcd_fill_rect    sec_fill_rect
+#define font_draw_string sec_draw_string
+
+#define SEC_COUNT 6   /* 0-4 main screen sections, 5 menu */
+static uint8_t sec_prev_menu;
+static uint32_t sec_last[SEC_COUNT];
+static uint8_t  sec_valid[SEC_COUNT];
+
+static void sec_invalidate(void)
+{
+    for (uint8_t i = 0; i < 5; i++) sec_valid[i] = 0;
+}
+
+static void sec_run(uint8_t idx, void (*draw)(void))
+{
+    sec_dry = 1;
+    sec_hash = 2166136261u;
+    draw();
+    sec_dry = 0;
+    if (sec_valid[idx] && sec_hash == sec_last[idx])
+        return;
+    sec_last[idx] = sec_hash;
+    sec_valid[idx] = 1;
+    draw();
+}
+
+static void sec_menu_draw(void)
+{
+    sec_invalidate();
+    if (!sec_prev_menu)
+        sec_valid[5] = 0;
+    sec_prev_menu = 1;
+    sec_run(5, menu_draw);
+}
+
 /* ========================================================================
  *  5x7 bitmap font - ASCII 0x20 to 0x7E (95 characters)
  *
@@ -151,6 +220,11 @@ void display_init(void)
  *  display_clear - Fill entire 240x320 screen with a solid color.
  * ======================================================================== */
 
+void display_fill_rect(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t color)
+{
+    lcd_fill_rect(x, y, w, h, color);
+}
+
 void display_clear(uint16_t color)
 {
     lcd_fill_rect(0, 0, LCD_WIDTH, LCD_HEIGHT, color);
@@ -169,6 +243,11 @@ void display_draw_char(uint16_t x, uint16_t y, char ch, uint16_t fg, uint16_t bg
         ch = '?';
 
     const uint8_t *glyph = font5x7[ch - 0x20];
+
+    if (sec_dry) {
+        sec_mix((uint32_t)ch); sec_mix(x); sec_mix(y); sec_mix(fg); sec_mix(bg);
+        return;
+    }
 
     lcd_set_window(x, y, x + DISPLAY_FONT_W - 1, y + DISPLAY_FONT_H - 1);
     lcd_gram_write();
@@ -349,39 +428,45 @@ void display_set_mode(display_mode_t mode)
  *  OEM called from display_periodic_refresh @ 0x08003B3C.
  * ======================================================================== */
 
+static void main_screen_incremental(void);
+
 void display_update(void)
 {
     /* Menu overlay takes priority regardless of display mode */
     if (menu_get_state() != MENU_STATE_CLOSED) {
-        menu_draw();
+        sec_menu_draw();
         return;
     }
 
     /* Frequency entry overlay */
     if (freq_entry_is_active()) {
+        sec_prev_menu = 0;
+        sec_invalidate();
         display_draw_status_bar();
         display_draw_vfo_a();   /* vfo_a handles freq entry rendering */
         return;
     }
 
+    sec_prev_menu = 0;
     switch (cur_display_mode) {
     case DISPLAY_MODE_MAIN:
     default:
-        display_draw_main_screen();
+        main_screen_incremental();
         break;
     case DISPLAY_MODE_FM_RADIO:
     case DISPLAY_MODE_AM_RADIO:
         /* TODO: dedicated FM/AM radio screen (Phase 22) */
-        display_draw_main_screen();
+        main_screen_incremental();
         break;
     case DISPLAY_MODE_CHANNEL:
         /* TODO: channel/zone browser screen (Phase 22) */
-        display_draw_main_screen();
+        main_screen_incremental();
         break;
     case DISPLAY_MODE_MENU:
-        menu_draw();
+        sec_menu_draw();
         break;
     case DISPLAY_MODE_FREQ_ENTRY:
+        sec_invalidate();
         display_draw_status_bar();
         display_draw_vfo_a();
         break;
@@ -944,4 +1029,13 @@ void display_draw_main_screen(void)
     display_draw_vfo_b();
     display_draw_smeter();
     display_draw_info_bar();
+}
+
+static void main_screen_incremental(void)
+{
+    sec_run(0, display_draw_status_bar);
+    sec_run(1, display_draw_vfo_a);
+    sec_run(2, display_draw_vfo_b);
+    sec_run(3, display_draw_smeter);
+    sec_run(4, display_draw_info_bar);
 }

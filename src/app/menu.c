@@ -862,7 +862,7 @@ static void draw_edit_view(void)
 void menu_draw(void)
 {
     if (state == MENU_STATE_CLOSED) return;
-    lcd_fill_rect(0, 0, LCD_WIDTH, MENU_AREA_H, COLOR_BLACK);
+    display_fill_rect(0, 0, LCD_WIDTH, MENU_AREA_H, COLOR_BLACK);
     switch (state) {
     case MENU_STATE_CATEGORY: draw_category_view(); break;
     case MENU_STATE_LIST:     draw_list_view();     break;
