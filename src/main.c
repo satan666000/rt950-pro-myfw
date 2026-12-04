@@ -301,9 +301,10 @@ static void task_cps(void)
 }
 
 /* ========================================================================
- *  audio_diagnostic_v12 - Isolated in own stack frame to prevent
- *  main() stack bloat that causes HardFault during bk4829_init.
+ *  audio_diagnostic_v12 - bring-up test (~35 s of tones). Build with
+ *  -DAUDIO_DIAG to enable; disabled by default so the UI starts at boot.
  * ======================================================================== */
+#ifdef AUDIO_DIAG
 __attribute__((noinline)) static void audio_diagnostic_v12(void)
 {
     dbg_puts("[AUD] === AUDIO DIAGNOSTIC V12 ===\n");
@@ -459,6 +460,7 @@ __attribute__((noinline)) static void audio_diagnostic_v12(void)
 
     dbg_puts("[AUD] === TESTS COMPLETE ===\n");
 }
+#endif /* AUDIO_DIAG */
 
 /* ======================================================================== */
 
@@ -649,8 +651,9 @@ int main(void)
         }
         IWDG_FEED();
 
-        /* === AUDIO PATH TESTS (V11) === */
+#ifdef AUDIO_DIAG
         audio_diagnostic_v12();
+#endif
     }
 
     /* Main loop - never returns */
