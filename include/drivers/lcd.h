@@ -78,4 +78,6 @@ void lcd_draw_string(uint16_t x, uint16_t y, const char *str,
 void lcd_draw_string_2x(uint16_t x, uint16_t y, const char *str,
                          uint16_t fg, uint16_t bg);
 
+const uint8_t *lcd_font8x8_glyph(char ch);
+
 #endif /* DRIVERS_LCD_H */

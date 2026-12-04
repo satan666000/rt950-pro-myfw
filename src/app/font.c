@@ -18,9 +18,6 @@
  * Static glyph buffer - sized to hold the largest glyph (display font:
  * 192 bytes per glyph verified from V0.27 @ 0x080146FC).
  */
-#define GLYPH_BUF_SIZE 256
-
-static uint8_t glyph_buf[GLYPH_BUF_SIZE];
 
 /*
  * Font metrics table.
@@ -76,45 +73,24 @@ void font_draw_char(font_id_t font, uint16_t x, uint16_t y,
     if (c < info->first_char || c > info->last_char)
         return;
 
-    /* Flash address for this glyph */
-    uint32_t glyph_offset = (uint32_t)(c - info->first_char) * info->bytes_per_glyph;
-    uint32_t addr = info->flash_base + glyph_offset;
+    /* Embedded 8x8 font scaled to the target cell: SPI-flash fonts are not
+     * guaranteed to be present on a custom-flashed radio. */
+    const uint8_t *g = lcd_font8x8_glyph((char)c);
 
-    /* Read glyph bitmap from SPI flash */
-    uint16_t read_len = info->bytes_per_glyph;
-    if (read_len > GLYPH_BUF_SIZE)
-        read_len = GLYPH_BUF_SIZE;
-
-    spi_flash_read(addr, glyph_buf, read_len);
-
-    /* Zero-fill any bytes beyond read_len needed for rendering.
-     * Handles fonts where total pixel bits exceed stored bytes
-     * (e.g., display font: 88x90 = 990 bytes rendered, 988 stored). */
-    uint16_t total_bits = (uint16_t)info->char_width * info->char_height;
-    uint16_t render_bytes = (total_bits + 7) >> 3;
-    for (uint16_t i = read_len; i < render_bytes && i < GLYPH_BUF_SIZE; i++)
-        glyph_buf[i] = 0;
-
-    /* Set LCD drawing window */
     lcd_set_window(x, y,
                    (uint16_t)(x + info->char_width - 1),
                    (uint16_t)(y + info->char_height - 1));
     lcd_gram_write();
 
-    /* Stream pixels: 1bpp tightly packed, MSB-first, row-major */
     for (uint8_t row = 0; row < info->char_height; row++) {
-        uint16_t row_bit = (uint16_t)row * info->char_width;
+        uint8_t bits = g[(row * 8) / info->char_height];
         for (uint8_t col = 0; col < info->char_width; col++) {
-            uint16_t bit_pos = row_bit + col;
-            uint16_t byte_idx = bit_pos >> 3;
-            uint8_t bit_mask = (uint8_t)(0x80U >> (bit_pos & 7));
-            uint16_t px = (glyph_buf[byte_idx] & bit_mask) ? fg_color : bg_color;
+            uint16_t px = (bits & (0x80U >> ((col * 8) / info->char_width))) ? fg_color : bg_color;
             lcd_write_data((uint8_t)(px >> 8));
             lcd_write_data((uint8_t)(px & 0xFF));
         }
     }
 }
-
 /* ========================================================================
  *  font_draw_string - Render a null-terminated string at (x, y).
  *

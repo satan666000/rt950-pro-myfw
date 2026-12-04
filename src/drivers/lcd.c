@@ -264,6 +264,12 @@ static const uint8_t font8x8[] = {
     /* 0x7E ~     */ 0x00,0x00,0x32,0x4C,0x00,0x00,0x00,0x00,
 };
 
+const uint8_t *lcd_font8x8_glyph(char ch)
+{
+    if (ch < 0x20 || ch > 0x7E) ch = ' ';
+    return &font8x8[(ch - 0x20) * 8];
+}
+
 /* Draw a single 8x8 character at pixel position (x, y) */
 static void lcd_draw_char(uint16_t x, uint16_t y, char ch,
                           uint16_t fg, uint16_t bg)
