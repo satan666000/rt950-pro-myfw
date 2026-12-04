@@ -136,6 +136,7 @@ static void diag_hex(char *p, uint32_t v, int digits)
 
 static uint16_t diag_ev;    /* events consumed */
 static uint8_t  diag_key;   /* last key code */
+static uint8_t  diag_press; /* last matrix/side key pressed (not PTT) */
 
 /* Live input readout at the bottom of the screen. */
 static void task_diag(void)
@@ -153,6 +154,16 @@ static void task_diag(void)
     s[26] = ' '; s[27] = 'K'; diag_hex(&s[28], diag_key, 2);
     s[30] = 0;
     lcd_draw_string(0, 312, s, 0xFFFF, 0x0000);
+
+    char t[32];
+    t[0] = 'A'; diag_hex(&t[1], adc_read_channel(0) >> 4, 2);
+    t[3] = ' '; t[4] = 'B'; diag_hex(&t[5], adc_read_channel(1) >> 4, 2);
+    t[7] = ' '; t[8] = 'R'; diag_hex(&t[9], adc_read_channel(2) >> 4, 2);
+    t[11] = ' '; t[12] = 'M'; diag_hex(&t[13], (uint32_t)menu_get_state(), 1);
+    t[14] = ' '; t[15] = 'X'; diag_hex(&t[16], (uint32_t)radio_is_transmitting(), 1);
+    t[17] = ' '; t[18] = 'P'; diag_hex(&t[19], diag_press, 2);
+    t[21] = 0;
+    lcd_draw_string(0, 302, t, 0xFFFF, 0x0000);
 }
 
 /* Forward declarations ------------------------------------------------ */
@@ -337,6 +348,8 @@ static void task_events(void)
     while (guard-- > 0 && event_poll(&e)) {
         diag_ev++;
         diag_key = (uint8_t)e.param;
+        if (e.type == EVT_KEY_PRESS && e.param != 0xE3)
+            diag_press = (uint8_t)e.param;
         switch (e.type) {
         case EVT_KEY_PRESS:
             long_key = 0xFF;
