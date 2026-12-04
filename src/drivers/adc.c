@@ -126,7 +126,7 @@ uint16_t adc_read_channel(uint8_t channel)
 
 uint8_t adc_read_battery(void)
 {
-    return (uint8_t)(adc_read_channel(0) >> 4);
+    return (uint8_t)(adc_read_channel(1) >> 4);
 }
 
 /* ========================================================================
@@ -138,7 +138,7 @@ uint8_t adc_read_battery(void)
 
 uint8_t adc_read_audio_level(void)
 {
-    return (uint8_t)(adc_read_channel(1) >> 4);
+    return (uint8_t)(adc_read_channel(0) >> 4);
 }
 
 /* ========================================================================
