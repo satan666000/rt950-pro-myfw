@@ -33,6 +33,14 @@ int sched_register(const char *name, void (*poll_fn)(void),
  * Returns 0 on success, -1 if not found. */
 int sched_enable(const char *name, uint8_t enabled);
 
+/* Register a task that is also serviced by sched_pump(). */
+int sched_register_input(const char *name, void (*poll_fn)(void),
+                         uint16_t interval_ms);
+
+/* Run due input tasks from inside long blocking operations (LCD drawing)
+ * so keys, encoder and power switch are still sampled. Re-entrancy safe. */
+void sched_pump(void);
+
 /* Main scheduler loop. Feeds IWDG, asserts power latch, dispatches
  * tasks, prints heartbeat. Never returns. */
 void sched_run(void);

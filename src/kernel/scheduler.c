@@ -26,6 +26,7 @@ typedef struct {
     uint16_t   interval_ms;
     uint32_t   last_tick;
     uint8_t    enabled;
+    uint8_t    pumped;
 } task_entry_t;
 
 static task_entry_t tasks[SCHED_MAX_TASKS];
@@ -48,6 +49,41 @@ int sched_register(const char *name, void (*poll_fn)(void),
     dbg_puts(name);
     dbg_puts("\n");
     return 0;
+}
+
+int sched_register_input(const char *name, void (*poll_fn)(void),
+                         uint16_t interval_ms)
+{
+    if (sched_register(name, poll_fn, interval_ms) < 0)
+        return -1;
+    tasks[task_count - 1].pumped = 1;
+    return 0;
+}
+
+static volatile uint8_t in_pump;
+static uint32_t last_pump_tick;
+
+void sched_pump(void)
+{
+    if (in_pump)
+        return;
+    uint32_t now = get_tick();
+    if (now == last_pump_tick)
+        return;
+    last_pump_tick = now;
+
+    in_pump = 1;
+    IWDG_FEED();
+    for (uint8_t i = 0; i < task_count; i++) {
+        task_entry_t *t = &tasks[i];
+        if (!t->pumped || !t->enabled)
+            continue;
+        if ((now - t->last_tick) >= t->interval_ms) {
+            t->last_tick = now;
+            t->poll_fn();
+        }
+    }
+    in_pump = 0;
 }
 
 int sched_enable(const char *name, uint8_t enabled)

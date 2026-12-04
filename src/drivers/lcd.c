@@ -24,6 +24,7 @@
 #include "rt950_pinmap.h"
 
 extern void delay_ms(uint32_t ms);
+extern void sched_pump(void);
 
 /* Internal: put 8-bit value on data bus (PD8-PD15) ------------------ */
 static inline void lcd_set_data(uint8_t byte)
@@ -83,6 +84,8 @@ void lcd_write_data(uint8_t data)
 
 void lcd_set_window(uint16_t x1, uint16_t y1, uint16_t x2, uint16_t y2)
 {
+    sched_pump();   /* keep input sampled during long redraws */
+
     lcd_write_command(0x2A);    /* Column Address Set */
     lcd_write_data(x1 >> 8);
     lcd_write_data(x1 & 0xFF);

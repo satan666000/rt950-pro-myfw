@@ -1051,10 +1051,10 @@ static void app_init(void)
      * ================================================================ */
     dbg_puts("[DBG] registering scheduler tasks...\n");
 
-    sched_register("encoder",   task_encoder,          TICK_ENCODER_MS);
-    sched_register("keypad",    task_keypad,           TICK_KEYPAD_MS);
-    sched_register("buttons",   task_buttons,          TICK_BUTTONS_MS);
-    sched_register("pwr_btn",   power_button_poll,     TICK_POWER_BTN_MS);
+    sched_register_input("encoder",   task_encoder,          TICK_ENCODER_MS);
+    sched_register_input("keypad",    task_keypad,           TICK_KEYPAD_MS);
+    sched_register_input("buttons",   task_buttons,          TICK_BUTTONS_MS);
+    sched_register_input("pwr_btn",   power_button_poll,     TICK_POWER_BTN_MS);
     sched_register("events",    task_events,           10);
     sched_register("scanner",   scanner_poll,          10);
     sched_register("vox",       vox_poll,              20);

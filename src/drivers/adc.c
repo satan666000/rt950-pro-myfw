@@ -104,11 +104,13 @@ uint16_t adc_read_channel(uint8_t channel)
     /* Clear EOC flag */
     ADC2->SR = 0;
 
-    /* Start conversion via SWSTART */
-    ADC2->CR2 |= ADC_CR2_SWSTART;
+    /* Start conversion: rewrite CR2 completely so ADON stays asserted */
+    ADC2->CR2 = ADC_CR2_ADON | ADC_CR2_EXTTRIG | ADC_CR2_EXTSEL_SWSTART
+              | ADC_CR2_SWSTART;
 
-    /* Wait for end of conversion */
-    while (!(ADC2->SR & ADC_SR_EOC)) {
+    /* Wait for end of conversion (bounded) */
+    uint32_t guard = 200000;
+    while (!(ADC2->SR & ADC_SR_EOC) && --guard) {
         /* spin */
     }
 
