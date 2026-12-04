@@ -80,18 +80,10 @@ const settings_t settings_defaults = {
 
 void settings_init(void)
 {
-    if (wl_read(&WL_SYSCFG, &settings) != 0) {
-        /* No valid record in flash - use defaults */
-        settings = settings_defaults;
-        wl_write(&WL_SYSCFG, &settings);
-        return;
-    }
-
-    /* Sanity check: if SPI flash is dead or erased, all bytes read as 0xFF.
-     * Detect this by checking a few fields for impossible values. */
-    if (settings.sql_level == 0xFF && settings.beep == 0xFF) {
-        settings = settings_defaults;
-    }
+    /* This radio's SPI flash holds OEM/garbage data that decodes to bogus
+     * settings (squelch 0, broken menus), so persistence is disabled and
+     * the RAM settings always start from the factory defaults. */
+    settings = settings_defaults;
 }
 
 const settings_t *settings_get(void)
@@ -101,7 +93,7 @@ const settings_t *settings_get(void)
 
 void settings_save(void)
 {
-    wl_write(&WL_SYSCFG, &settings);
+    /* Persistence disabled (see settings_init). */
 }
 
 void settings_set_u8(uint16_t offset, uint8_t value)
@@ -116,8 +108,7 @@ void settings_set_u8(uint16_t offset, uint8_t value)
 
 void settings_reload(void)
 {
-    if (wl_read(&WL_SYSCFG, &settings) != 0)
-        settings = settings_defaults;
+    settings = settings_defaults;
 }
 
 void settings_factory_reset(void)

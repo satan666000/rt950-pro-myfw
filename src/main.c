@@ -134,6 +134,9 @@ static void diag_hex(char *p, uint32_t v, int digits)
     }
 }
 
+static uint16_t diag_ev;    /* events consumed */
+static uint8_t  diag_key;   /* last key code */
+
 /* Live input readout at the bottom of the screen. */
 static void task_diag(void)
 {
@@ -146,7 +149,9 @@ static void task_diag(void)
     s[11] = ' '; s[12] = 'C'; diag_hex(&s[13], GPIOC->IDR & 15, 1);
     s[14] = ' '; s[15] = 'D'; diag_hex(&s[16], (GPIOD->IDR >> 4) & 15, 1);
     s[17] = ' '; s[18] = 'V'; diag_hex(&s[19], adc_read_battery(), 2);
-    s[21] = 0;
+    s[21] = ' '; s[22] = 'N'; diag_hex(&s[23], diag_ev, 3);
+    s[26] = ' '; s[27] = 'K'; diag_hex(&s[28], diag_key, 2);
+    s[30] = 0;
     lcd_draw_string(0, 312, s, 0xFFFF, 0x0000);
 }
 
@@ -330,6 +335,8 @@ static void task_events(void)
     int guard = 16;
 
     while (guard-- > 0 && event_poll(&e)) {
+        diag_ev++;
+        diag_key = (uint8_t)e.param;
         switch (e.type) {
         case EVT_KEY_PRESS:
             long_key = 0xFF;

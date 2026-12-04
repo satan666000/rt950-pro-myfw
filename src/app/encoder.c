@@ -88,13 +88,14 @@ int8_t encoder_poll(void)
     if (dir == 0)
         return 0;   /* invalid transition (noise or missed step) */
 
-    /* Accumulate quarter-steps; emit detent on every 4th step */
+    /* Accumulate quarter-steps; emit every 2nd edge so both 2- and
+     * 4-edge-per-detent encoders respond. */
     accum += dir;
-    if (accum >= 4) {
+    if (accum >= 2) {
         accum = 0;
         return +1;  /* CW detent */
     }
-    if (accum <= -4) {
+    if (accum <= -2) {
         accum = 0;
         return -1;  /* CCW detent */
     }

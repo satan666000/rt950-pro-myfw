@@ -227,6 +227,7 @@ static void vfo_unpack(vfo_state_t *vs, const vfo_persist_entry_t *pe)
 
 static void vfo_save_state(void)
 {
+    return;   /* persistence disabled, see vfo_init */
     vfo_persist_t rec;
     memset(&rec, 0xFF, sizeof(rec));
     rec.active_vfo = (uint8_t)active_vfo;
@@ -351,11 +352,8 @@ void vfo_init(void)
      * Skip in debug builds - the flash read triggers a HardFault at
      * certain binary sizes (code-layout-sensitive stack corruption in
      * spi_flash_read).  Defaults from static init are fine for testing. */
-#ifndef DEBUG_UART
-    vfo_load_state();
-#else
-    dbg_puts("[VFO] flash load SKIPPED (debug build)\n");
-#endif
+    /* Flash state is untrusted on this radio: always start from defaults. */
+    (void)vfo_load_state;
 
     /* Apply VFO A and B to their respective chips */
     dbg_puts("[VFO] vfo_apply A...\n");
