@@ -5,7 +5,7 @@
  * Interface: SPI2 (PB12=CS, PB13=SCK, PB14=MISO, PB15=MOSI)
  *
  * Layout verified against V0.27 firmware + KDH server config JSON.
- * CPS/BLE-accessible regions: 0x000000-0x00D300 + 0x00FFFF-0x01007F
+ * CPS-accessible regions: channel memory, zone names, satellite preset table
  * Firmware-internal regions: 0x00E000, 0x00F000, 0x010000+
  *
  * Channel memory: 990 channels x 32 bytes at 0x000000 (ends 0x007BC0)
@@ -182,6 +182,9 @@ typedef struct __attribute__((packed)) {
 #define FLASH_ADDR_FONT_ASCII_M 0x1C3C40   /* Medium ASCII (12 B/glyph) V0.27 lit @ 0x0802592C */
 #define FLASH_ADDR_FONT_DISPLAY 0x1D35C8   /* Display font (192 B/glyph) V0.27 lit @ 0x080147C8 */
 #define FLASH_ADDR_FONT_DISP_ALT 0x1D4090  /* Alternate display V0.27 lit @ 0x080147CC */
+
+/* Custom satellite presets in the final sector documented as reserved/free. */
+#define FLASH_ADDR_SATELLITE_CONFIG 0x1FF000
 
 /* Wear-leveling parameters ------------------------------------------ */
 #define WL_VALID_MARKER         0xA5        /* Marks valid WL entry */

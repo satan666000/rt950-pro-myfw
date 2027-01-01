@@ -13,6 +13,7 @@ LD      = $(PREFIX)gcc
 OBJCOPY = $(PREFIX)objcopy
 OBJDUMP = $(PREFIX)objdump
 SIZE    = $(PREFIX)size
+HOST_CC ?= cc
 
 # -- Project paths --------------------------------------------------------
 BUILD_DIR = build
@@ -109,14 +110,14 @@ LDFLAGS += -Wl,-Map=$(MAP)
 LDFLAGS += -nostdlib
 LDFLAGS += --specs=nosys.specs
 
-# -- Default encryption key (all zeros -- replace with actual key) ---------
-BTF_KEY = 00000000000000000000000000000000
+# -- Default BTF key from OEM V0.27 ---------------------------------------
+BTF_KEY = 7E807B1761A4EBC6FC3A8DD33752F305
 
 # ==========================================================================
 #  Build targets
 # ==========================================================================
 
-.PHONY: all clean flash btf size disasm test
+.PHONY: all clean flash btf size disasm test host-test
 
 all: $(BIN) $(HEX) size
 
@@ -140,6 +141,14 @@ else
 	@echo ""
 	@echo "  Test $(TEST) built -> $(BIN)"
 endif
+
+# Host-side tests for logic that does not require radio hardware.
+host-test:
+	@mkdir -p $(BUILD_DIR)
+	@$(HOST_CC) -std=c11 -Wall -Wextra -Wshadow -Werror -I$(INC_DIR) \
+		-o $(BUILD_DIR)/satellite-test src/app/satellite.c \
+		src/drivers/flash_crc.c tests/satellite_test.c
+	@$(BUILD_DIR)/satellite-test
 
 # Link
 $(ELF): $(OBJS)

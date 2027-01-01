@@ -1,5 +1,5 @@
 /*
- * menu.c - Hierarchical 12-category menu for the RT-950 Pro
+ * menu.c - Hierarchical 13-category menu for the RT-950 Pro
  *
  * 4-state machine: CLOSED -> CATEGORY -> LIST -> EDIT
  * Get/set functions read from and write to real hardware modules.
@@ -38,6 +38,7 @@
 #include "app/settings.h"
 #include "app/text_input.h"
 #include "app/aprs.h"
+#include "app/satellite.h"
 #include "app/crossband.h"
 #include "drivers/bk4829.h"
 #include "drivers/flash_layout.h"
@@ -308,6 +309,34 @@ static void    set_factory_reset(uint8_t v) { if (v) settings_factory_reset(); }
 static uint8_t get_about_version(void)      { return 0; }
 static void    set_about_version(uint8_t v) { (void)v; }
 
+static uint8_t get_satellite_preset(void)
+{
+    uint8_t idx = satellite_current_index(vfo_get_active());
+    return (idx < satellite_count()) ? (uint8_t)(idx + 1) : 0;
+}
+static void set_satellite_preset(uint8_t v)
+{
+    if (v > 0)
+        satellite_tune(vfo_get_active(), (uint8_t)(v - 1));
+}
+
+static uint8_t get_satellite_doppler(void)
+{
+    radio_vfo_t vfo = vfo_get_active();
+    if (satellite_current_index(vfo) >= satellite_count())
+        return 40;
+    return (uint8_t)(satellite_doppler_steps(vfo) + 40);
+}
+static void set_satellite_doppler(uint8_t v)
+{
+    radio_vfo_t vfo = vfo_get_active();
+    if (v <= 80 && satellite_current_index(vfo) < satellite_count()) {
+        int8_t target = (int8_t)((int16_t)v - 40);
+        int8_t delta = (int8_t)(target - satellite_doppler_steps(vfo));
+        satellite_doppler_step(vfo, delta);
+    }
+}
+
 /* Item descriptor table */
 
 static const menu_item_desc_t menu_items[MENU_ITEM_COUNT] = {
@@ -354,6 +383,8 @@ static const menu_item_desc_t menu_items[MENU_ITEM_COUNT] = {
     [MENU_AUTO_POWER_OFF] = { "Auto PwrOff",  0,   3, get_auto_pwr_off,  set_auto_pwr_off },
     [MENU_FACTORY_RESET]  = { "Reset All",    0,   1, get_factory_reset, set_factory_reset },
     [MENU_ABOUT_VERSION]  = { "Version",      0,   0, get_about_version, set_about_version },
+    [MENU_SATELLITE_PRESET] = { "Preset",     0, SATELLITE_PRESET_COUNT, get_satellite_preset, set_satellite_preset },
+    [MENU_SATELLITE_DOPPLER] = { "Doppler",  0,  80, get_satellite_doppler, set_satellite_doppler },
 };
 
 /* Per-category item arrays */
@@ -404,8 +435,12 @@ static const menu_item_t cat_about[] = {
     MENU_ABOUT_VERSION
 };
 
+static const menu_item_t cat_satellites[] = {
+    MENU_SATELLITE_PRESET, MENU_SATELLITE_DOPPLER
+};
+
 /*
- * Category table (OEM order @ 0x0805B3D0).
+ * Category table (OEM order @ 0x0805B3D0, then custom satellites category).
  * Zone (0x13) and User Key (0x18) are stub categories in both
  * OEM V0.27 and our code - minimal implementation.
  */
@@ -423,6 +458,7 @@ static const menu_category_t categories[MENU_CATEGORY_COUNT] = {
     { "Setting",     cat_setting,   9 },
     { "Reset",       cat_reset,     1 },
     { "About",       cat_about,     1 },
+    { "Satellites",  cat_satellites, 2 },
 };
 
 /* State */
@@ -589,6 +625,30 @@ static const char *format_value(menu_item_t item, uint8_t val)
         static const char * const xb[] = { "Off", "A->B", "B->A", "Duplex" };
         return (val <= 3) ? xb[val] : "?";
     }
+    case MENU_SATELLITE_PRESET:
+        if (val == 0) return "Select";
+        if (val <= satellite_count()) {
+            const sat_preset_t *preset = satellite_get((uint8_t)(val - 1));
+            return preset ? preset->name : "?";
+        }
+        return "?";
+    case MENU_SATELLITE_DOPPLER: {
+        int16_t shift = (int16_t)val - 40;
+        if (satellite_current_index(vfo_get_active()) >= satellite_count())
+            return "Set preset";
+        if (shift == 0) return "0";
+        uint16_t magnitude = (uint16_t)(shift < 0 ? -shift : shift) * 5;
+        uint8_t p = 0;
+        fmt_buf[p++] = (shift < 0) ? '-' : '+';
+        if (magnitude >= 100)
+            fmt_buf[p++] = (char)('0' + (magnitude / 100));
+        fmt_buf[p++] = (char)('0' + ((magnitude / 10) % 10));
+        fmt_buf[p++] = '.';
+        fmt_buf[p++] = (char)('0' + (magnitude % 10));
+        fmt_buf[p++] = 'k';
+        fmt_buf[p] = '\0';
+        return fmt_buf;
+    }
     case MENU_FACTORY_RESET:
         return val ? "Yes!" : "No";
     case MENU_CH_NAME:
@@ -623,7 +683,8 @@ static int is_vfo_item(menu_item_t item)
     case MENU_CTCSS_TX: case MENU_CTCSS_RX:
     case MENU_DCS_TX: case MENU_DCS_RX:
     case MENU_SCRAMBLER: case MENU_SQUELCH:
-    case MENU_TX_POWER: case MENU_BCL:
+    case MENU_TX_POWER: case MENU_BCL: case MENU_SATELLITE_PRESET:
+    case MENU_SATELLITE_DOPPLER:
         return 1;
     default:
         return 0;

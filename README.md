@@ -29,7 +29,7 @@ Open-source bare-metal firmware for the **Radtel RT-950 Pro** handheld radio.
 - **Receivers**: SI4732 AM/FM/SSB broadcast radio, FM broadcast with presets, weather channels
 - **Data**: SPI flash layout (990 channels, VFO configs, settings), wear-leveled NV storage, CPS programming protocol (UART4)
 - **Comms**: GPS NMEA parser, Bluetooth BLE data bridge, VOX, NOAA weather radio (SI4732 WB)
-- **UI**: Display rendering, splash screen, zone browser, text input, scanner, spectrum analyzer, hierarchical 12-category menu
+- **UI**: Display rendering, splash screen, zone browser, text input, scanner, spectrum analyzer, 13-category menu with satellite presets and manual Doppler stepping
 - **Radio**: Cross-band repeat (A->B, B->A, duplex), band-specific relay routing, interrupt-driven UART
 - **Safety**: PTT relay polarity verified (active-low), PA gate timing, TX band limits
 - **Tools**: BTF firmware encrypt/decrypt, CPS flash read/write, firmware upload with auto-restart
@@ -60,6 +60,7 @@ make DEBUG=1          # Build with debug UART output
 make btf              # Generate encrypted .BTF for upload
 make btf DEBUG=1      # Generate debug .BTF
 make size             # Print flash/RAM usage
+make host-test        # Run host-side satellite/Doppler tests
 make clean            # Remove build artifacts
 ```
 
@@ -124,9 +125,11 @@ The bootloader only checks that `[0x08003000]` is a valid SRAM address.
 |------|-------------|
 | `tools/firmware_upload.py` | Upload .BTF firmware to radio via serial |
 | `tools/encrypt_btf.py` | Encrypt/decrypt BTF firmware files |
-| `tools/cps_flash.py` | Read/write radio configuration via CPS protocol |
+| `tools/cps_flash.py` | Legacy OEM CPS flash protocol utility |
+| `tools/rt950-cps.html` | Browser CPS for firmware, channels, zone names, and satellite presets |
 
 See [tools/README.md](tools/README.md) for detailed usage and protocol documentation.
+See [docs/cps-web.md](docs/cps-web.md) before using the browser CPS.
 
 ### Known BTF Encryption Keys
 

@@ -23,6 +23,7 @@
 #include "drivers/spi.h"
 #include "drivers/bk4829.h"
 #include "drivers/flash_crc.h"
+#include "drivers/flash_layout.h"
 #include "at32f403a.h"
 
 #include <string.h>
@@ -44,6 +45,23 @@ static uint8_t     handshake_count;
 static uint8_t     rx_buf[CPS_PACKET_SIZE + 16];  /* frame buffer */
 
 static uint16_t    rx_pos;
+
+static int cps_range_allowed(uint32_t addr, uint32_t len)
+{
+    if (len == 0 || addr >= FLASH_TOTAL_SIZE ||
+        len > FLASH_TOTAL_SIZE - addr)
+        return 0;
+
+    if (addr + len <= 0x008000)
+        return 1;
+    if (addr >= FLASH_ADDR_ZONE_NAMES &&
+        addr + len <= FLASH_ADDR_ZONE_NAMES + FLASH_SECTOR_SIZE)
+        return 1;
+    if (addr >= FLASH_ADDR_SATELLITE_CONFIG &&
+        addr + len <= FLASH_ADDR_SATELLITE_CONFIG + FLASH_SECTOR_SIZE)
+        return 1;
+    return 0;
+}
 
 /* CRC-CCITT ------------------------------------------------------- */
 
@@ -96,6 +114,11 @@ static int cps_try_parse_frame(uint8_t *cmd, uint8_t *payload,
         return 0;
 
     uint8_t data_len = rx_buf[5];
+    if (data_len > CPS_PACKET_SIZE) {
+        memmove(rx_buf, &rx_buf[1], rx_pos - 1);
+        rx_pos--;
+        return 0;
+    }
     uint16_t frame_len = 6 + data_len + 2;
 
     if (rx_pos < frame_len)
@@ -138,8 +161,9 @@ static void cps_handle_command(uint8_t cmd, const uint8_t *payload,
         uint32_t addr = ((uint32_t)payload[0] << 16) |
                         ((uint32_t)payload[1] << 8) | payload[2];
         uint8_t  block_len = payload[3];
-        if (block_len > CPS_PACKET_SIZE)
-            block_len = CPS_PACKET_SIZE;
+        if (block_len > CPS_PACKET_SIZE ||
+            !cps_range_allowed(addr, block_len))
+            break;
 
         uint8_t data[CPS_PACKET_SIZE];
         spi_flash_read(addr, data, block_len);
@@ -153,6 +177,10 @@ static void cps_handle_command(uint8_t cmd, const uint8_t *payload,
         uint32_t addr = ((uint32_t)payload[0] << 16) |
                         ((uint32_t)payload[1] << 8) | payload[2];
         uint16_t data_len = len - 3;
+        if (data_len > FLASH_PAGE_SIZE ||
+            data_len > FLASH_PAGE_SIZE - (addr % FLASH_PAGE_SIZE) ||
+            !cps_range_allowed(addr, data_len))
+            break;
 
         spi_flash_write_page(addr, &payload[3], data_len);
 
@@ -166,6 +194,9 @@ static void cps_handle_command(uint8_t cmd, const uint8_t *payload,
         if (len < 3) break;
         uint32_t addr = ((uint32_t)payload[0] << 16) |
                         ((uint32_t)payload[1] << 8) | payload[2];
+        if ((addr % FLASH_SECTOR_SIZE) != 0 ||
+            !cps_range_allowed(addr, FLASH_SECTOR_SIZE))
+            break;
 
         spi_flash_erase_4k(addr);
 

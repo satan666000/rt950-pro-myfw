@@ -1,7 +1,11 @@
-# CPS UART Protocol (UART4)
+# OEM CPS UART Protocol (UART4)
 
 Programming protocol between the RT-950 Pro and its CPS software (BT-RT950PRO_CPS.exe).
 Reverse-engineered from CPS v1.3.0 (.NET) and V0.27 firmware UART4 ISR at `0x08024E95`.
+
+This describes the OEM CPS. The custom firmware implements a separate framed
+protocol for `tools/rt950-cps.html`; it does not negotiate the OEM XOR key or
+support OEM CPS software.
 
 ## Physical Layer
 
@@ -139,3 +143,19 @@ State variable at RAM `0x2000B240`:
 - `[4]`: Operation type (1=read, 2=write)
 - `[8]`: Address/size
 - `[0xC]`: Transfer active flag
+
+## Custom Firmware CPS
+
+The custom firmware uses the same UART4 pins and 115200 8N1 settings, but its
+browser client sends the five raw bytes `HELLO` to enter CPS mode. Subsequent
+commands use the `0xA5 0xFF 0xFF 0xFF` frame header, one-byte command and
+payload length, payload, and CRC-CCITT from this document. A successful
+handshake responds with command `R` and the model string `RT-950`.
+
+The custom client requests at most 128 data bytes per read. Writes contain a
+three-byte big-endian flash address and data, and erases operate on 4 KB
+sectors. The custom firmware restricts access to channel memory
+(`0x000000-0x007FFF`), the zone-name sector (`0x00C000-0x00CFFF`), and the
+satellite preset sector (`0x1FF000-0x1FFFFF`). The browser preserves sectors
+when updating records and verifies writes by reading them back. Satellite
+presets are loaded at radio startup; see [Browser CPS](cps-web.md).

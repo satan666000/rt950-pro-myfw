@@ -1,8 +1,8 @@
 /*
  * menu.h - Hierarchical menu system for the RT-950 Pro
  *
- * 12-category menu matching OEM structure, with category -> item -> edit
- * navigation. Integrates with keypad, encoder, and display subsystems.
+ * 13-category menu (OEM categories plus satellite presets), with category
+ * -> item -> edit navigation. Integrates with keypad, encoder, and display.
  *
  * V0.27 OEM menu architecture:
  *   settings_menu_engine   @ 0x08011AC4 (17,740 bytes)
@@ -106,11 +106,14 @@ typedef enum {
     MENU_FACTORY_RESET,
     /* About */
     MENU_ABOUT_VERSION,
+    /* Satellite presets */
+    MENU_SATELLITE_PRESET,
+    MENU_SATELLITE_DOPPLER,
     /* Count */
     MENU_ITEM_COUNT,
 } menu_item_t;
 
-#define MENU_CATEGORY_COUNT  12
+#define MENU_CATEGORY_COUNT  13
 
 /* Menu states */
 typedef enum {

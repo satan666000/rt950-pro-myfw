@@ -74,7 +74,8 @@
  *  0x199E80-0x1C3FFF   168 KB    CJK Font Medium (24 B/glyph)
  *  0x1C3C40-0x1C40FF     1 KB    ASCII Font Medium (12 B/glyph)
  *  0x1CCF00-0x1D3FFF    29 KB    Large Display Font (988 B/glyph)
- *  0x1D4000-0x1FFFFF   176 KB    (Reserved/Free)
+ *  0x1D4000-0x1FEFFF   172 KB    (Reserved/Free)
+ *  0x1FF000-0x1FFFFF     4 KB    Custom satellite preset table
  *  ---------------------------------------------------------------
  * -------------------------------------------------------------------- */
 

@@ -2,6 +2,18 @@
 
 All notable changes to the RT-950 Pro custom firmware are documented here.
 
+## [0.2.8] - 2027-01-01
+
+### Added
+- Satellite preset and manual Doppler controls in the on-radio menu.
+- Persistent editable satellite presets and a browser CPS for firmware, channel,
+  zone-name, and satellite configuration.
+- Host-side satellite logic tests and a GitHub Actions firmware build.
+
+### Fixed
+- Apply the 67.0 Hz CTCSS transmit tone for ISS voice, SO-50, and AO-91 presets.
+- Track satellite presets and Doppler steps independently for each VFO.
+
 ## [0.0.3] - 2026-04-06
 
 First working speaker output, audio architecture hardware-verified.

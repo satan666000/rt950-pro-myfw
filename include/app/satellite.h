@@ -12,6 +12,14 @@
 #include <stdint.h>
 #include "app/radio.h"
 
+#define SATELLITE_PRESET_COUNT 7
+#define SATELLITE_CONFIG_VERSION 1
+#define SATELLITE_CONFIG_HEADER_SIZE 8
+#define SATELLITE_CONFIG_RECORD_SIZE 24
+#define SATELLITE_CONFIG_DATA_SIZE \
+    (SATELLITE_CONFIG_HEADER_SIZE + \
+     SATELLITE_PRESET_COUNT * SATELLITE_CONFIG_RECORD_SIZE + 2)
+
 typedef struct {
     const char *name;
     uint32_t    down_hz;     /* satellite -> radio (RX) */
@@ -21,8 +29,14 @@ typedef struct {
     uint8_t     ctcss_tx_idx;/* 0xFF = none */
 } sat_preset_t;
 
+/* Load custom presets from SPI flash, falling back to built-in defaults. */
+void satellite_init(void);
+
 uint8_t             satellite_count(void);
 const sat_preset_t *satellite_get(uint8_t idx);
+/* Returns 0xFF when no preset is active; Doppler steps are 500 Hz each. */
+uint8_t             satellite_current_index(radio_vfo_t vfo);
+int8_t              satellite_doppler_steps(radio_vfo_t vfo);
 
 /* Load preset idx onto vfo. Returns 0 on success, -1 on bad index. */
 int satellite_tune(radio_vfo_t vfo, uint8_t idx);

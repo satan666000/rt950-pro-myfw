@@ -60,11 +60,14 @@ The 16-byte seed is expanded to 128 bytes (8 x 16-byte blocks):
 
 ## cps_flash.py
 
-Reads and writes the radio's configuration memory over the CPS serial
-programming protocol. Reverse engineered from the OEM BT-RT950PRO_CPS.exe
-(.NET assembly).
+This legacy utility speaks the OEM BT-RT950PRO_CPS.exe raw/XOR protocol. It is
+not compatible with the custom firmware's framed CPS implementation.
 
 Requires: `pyserial` (`pip install pyserial`)
+
+For the custom firmware, use the browser CPS at
+[`rt950-cps.html`](rt950-cps.html); setup, supported flash ranges, and firmware
+update cautions are documented in [`docs/cps-web.md`](../docs/cps-web.md).
 
 ### Usage
 

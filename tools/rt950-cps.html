@@ -1,0 +1,1053 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>RT-950 Pro CPS</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font: 15px/1.45 system-ui, sans-serif;
+      background: #10151b;
+      color: #e5edf5;
+      --panel: #19212b;
+      --border: #344252;
+      --accent: #65c5ff;
+      --danger: #ff817a;
+      --muted: #9eacba;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    header, main { width: min(1120px, calc(100% - 28px)); margin: auto; }
+    header { padding: 26px 0 14px; }
+    h1 { margin: 0 0 4px; font-size: 1.7rem; }
+    h2 { margin: 0 0 12px; font-size: 1.25rem; }
+    h3 { margin: 0 0 10px; font-size: 1rem; }
+    p { margin: 8px 0; }
+    .muted, small { color: var(--muted); }
+    .toolbar, .actions, nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .toolbar { margin-top: 14px; }
+    nav { border-bottom: 1px solid var(--border); margin: 16px 0; }
+    button, .button, input, select {
+      color: inherit; background: #111820; border: 1px solid var(--border);
+      border-radius: 6px; padding: 9px 11px; font: inherit;
+    }
+    button, .button { cursor: pointer; }
+    button:hover, .button:hover { border-color: var(--accent); }
+    button:disabled { cursor: not-allowed; opacity: .55; }
+    nav button { border: 0; border-radius: 6px 6px 0 0; color: var(--muted); }
+    nav button.active { color: var(--accent); background: var(--panel); }
+    input, select { width: 100%; min-width: 0; }
+    input[type=checkbox] { width: auto; }
+    label { display: block; color: var(--muted); font-size: .9rem; }
+    label > input, label > select { display: block; margin-top: 4px; color: #e5edf5; }
+    .panel, .card { background: var(--panel); border: 1px solid var(--border); border-radius: 9px; }
+    .panel { display: none; padding: 18px; margin-bottom: 24px; }
+    .panel.active { display: block; }
+    .card { padding: 14px; margin: 12px 0; }
+    .notice { border-left: 4px solid #e4b553; background: #28251b; padding: 11px 14px; border-radius: 4px; }
+    .warning { border-left-color: var(--danger); background: #2a1d20; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+    .grid.tight { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+    .actions { margin: 12px 0; }
+    .primary { background: #13527a; border-color: #287fb2; }
+    .danger { color: var(--danger); }
+    .status { min-height: 1.5em; margin: 10px 0; color: var(--accent); white-space: pre-wrap; }
+    .error { color: var(--danger); }
+    progress { width: 100%; height: 15px; }
+    .table-wrap { overflow: auto; max-height: 65vh; border: 1px solid var(--border); border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; min-width: 680px; }
+    th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--border); }
+    th { position: sticky; top: 0; background: #202a35; }
+    tr:hover td { background: #202a35; }
+    .zone-row, .sat-row { display: grid; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
+    .zone-row { grid-template-columns: 80px 1fr; }
+    .sat-row { grid-template-columns: 32px 1fr 1fr 1fr 110px 110px 130px; }
+    .sat-row label { font-size: .8rem; }
+    .sat-row input, .sat-row select { padding: 7px; }
+    dialog { width: min(720px, calc(100% - 20px)); color: inherit; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; }
+    dialog::backdrop { background: #000b; }
+    .footer { color: var(--muted); font-size: .85rem; padding: 12px 0 28px; }
+    @media (max-width: 850px) {
+      .sat-row { grid-template-columns: 30px repeat(2, minmax(120px, 1fr)); }
+      .sat-row label { grid-column: auto; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>RT-950 Pro CPS</h1>
+    <div class="muted">Programación de canales, zonas y presets satelitales; instalación de firmware .BTF.</div>
+    <div class="toolbar">
+      <button id="choosePort" class="primary">Elegir radio / cable USB</button>
+      <span id="portStatus" class="muted">Sin puerto seleccionado</span>
+    </div>
+  </header>
+
+  <main>
+    <div class="notice warning">
+      <strong>Antes de actualizar:</strong> el bootloader no permite leer el firmware instalado.
+      Guarda por separado el firmware OEM original, usa batería cargada y no desconectes el cable.
+      La transmisión fuera de banda puede dañar el equipo o interferir; transmite solo con autorización.
+    </div>
+
+    <nav aria-label="Secciones">
+      <button class="active" data-tab="firmware">Firmware</button>
+      <button data-tab="channels">Canales</button>
+      <button data-tab="zones">Zonas</button>
+      <button data-tab="satellites">Satélites</button>
+    </nav>
+
+    <section id="firmware" class="panel active">
+      <h2>Instalar o actualizar firmware</h2>
+      <p>Usa un archivo <code>.BTF</code> del RT-950 Pro. La transferencia usa el bootloader OEM por UART a 115200 baudios.</p>
+      <div class="actions">
+        <a class="button" href="https://github.com/satan666000/rt950-pro-myfw/releases/download/v0.2.8/rt950-custom.BTF" download>Descargar firmware de esta versión</a>
+      </div>
+      <div class="grid">
+        <label>Archivo BTF
+          <input id="btfFile" type="file" accept=".BTF,.btf,application/octet-stream">
+        </label>
+        <label class="notice">
+          <span><input id="directBootloader" type="checkbox"> La radio ya está en bootloader</span>
+          <small>Para entrar: mantén las dos teclas laterales inferiores al encender.</small>
+        </label>
+      </div>
+      <p><label><input id="flashAcknowledged" type="checkbox"> Confirmo que guardé el firmware original y que no interrumpiré la actualización.</label></p>
+      <div class="actions"><button id="uploadFirmware" class="primary">Verificar y actualizar</button></div>
+      <progress id="uploadProgress" max="100" value="0"></progress>
+      <div id="firmwareStatus" class="status" role="status"></div>
+    </section>
+
+    <section id="channels" class="panel">
+      <h2>Canales (990 memorias)</h2>
+      <p class="muted">Se conserva cada registro binario y se modifica solo el canal elegido. Los canales se guardan en la memoria del radio.</p>
+      <div class="actions">
+        <button id="loadChannels" class="primary">Leer canales del radio</button>
+        <button id="newChannel" disabled>Nuevo canal en primer espacio libre</button>
+        <button id="backupData">Descargar backup de canales, zonas y satélites</button>
+      </div>
+      <div class="grid tight">
+        <label>Buscar
+          <input id="channelSearch" type="search" placeholder="Número, nombre o frecuencia">
+        </label>
+        <label class="notice"><span><input id="showEmpty" type="checkbox"> Mostrar memorias vacías</span></label>
+      </div>
+      <div id="channelCount" class="muted"></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Nombre</th><th>RX MHz</th><th>TX MHz</th><th>Modo</th><th></th></tr></thead>
+          <tbody id="channelRows"><tr><td colspan="6" class="muted">Lee los canales para empezar.</td></tr></tbody>
+        </table>
+      </div>
+      <div id="channelStatus" class="status" role="status"></div>
+    </section>
+
+    <section id="zones" class="panel">
+      <h2>Nombres de zonas</h2>
+      <p class="muted">El firmware expone diez nombres de zona (12 caracteres cada uno); no guarda una asignación de canales a zonas.</p>
+      <div class="actions"><button id="loadZones" class="primary">Leer zonas del radio</button><button id="saveZones" disabled>Guardar nombres</button></div>
+      <div id="zoneRows"></div>
+      <div id="zoneStatus" class="status" role="status"></div>
+    </section>
+
+    <section id="satellites" class="panel">
+      <h2>Presets satelitales</h2>
+      <p class="muted">Edita los siete espacios integrados: nombre, downlink/uplink, modo, ancho y tono TX. Los cambios se aplican al menú del radio al reiniciarlo.</p>
+      <div class="notice warning">Revisa frecuencias, tonos, plan de banda y licencia. El preset SO-50 no genera la ráfaga de activación de 74,4 Hz.</div>
+      <div class="actions"><button id="loadSatellites" class="primary">Leer presets del radio</button><button id="saveSatellites" disabled>Guardar presets en radio</button></div>
+      <div id="satRows"></div>
+      <div id="satStatus" class="status" role="status"></div>
+    </section>
+
+    <dialog id="channelDialog">
+      <form id="channelForm">
+        <h2 id="channelDialogTitle">Editar canal</h2>
+        <div class="grid">
+          <label>Nombre (12 caracteres)
+            <input id="editName" maxlength="12" required>
+          </label>
+          <label>RX MHz
+            <input id="editRx" type="number" min="1" max="999.99999" step="0.00001" required>
+          </label>
+          <label>TX MHz (opcional)
+            <input id="editTx" type="number" min="0" max="999.99999" step="0.00001">
+          </label>
+          <label>Modo
+            <select id="editMod">
+              <option value="0">FM</option><option value="1">AM</option>
+              <option value="2">USB</option><option value="3">LSB</option>
+            </select>
+          </label>
+          <label>Potencia
+            <select id="editPower"><option value="0">Baja</option><option value="1">Media</option><option value="2">Alta</option></select>
+          </label>
+          <label>Ancho
+            <select id="editBandwidth"><option value="0">Estrecho</option><option value="1">Ancho</option></select>
+          </label>
+          <label><span><input id="editScrambler" type="checkbox"> Scrambler</span></label>
+          <label>Tono RX
+            <select id="editRxTone"></select>
+          </label>
+          <label>Tono TX
+            <select id="editTxTone"></select>
+          </label>
+          <label>Squelch (0–9)
+            <input id="editSquelch" type="number" min="0" max="9" value="0">
+          </label>
+        </div>
+        <p><label><input id="editScan" type="checkbox"> Incluir en escaneo</label></p>
+        <div class="actions">
+          <button type="button" id="deleteChannel" class="danger">Borrar canal</button>
+          <span style="flex:1"></span>
+          <button type="button" id="cancelChannel">Cancelar</button>
+          <button type="submit" class="primary">Guardar canal</button>
+        </div>
+      </form>
+    </dialog>
+
+    <p class="footer">
+      Web Serial requiere Chrome o Edge de escritorio en HTTPS o localhost. El editor usa el protocolo CPS incluido en este firmware; no es compatible con el CPS OEM.
+      Para servirlo localmente, ejecuta <code>python3 -m http.server 8000</code> desde la raíz del repositorio y abre
+      <code>http://localhost:8000/tools/rt950-cps.html</code>.
+    </p>
+  </main>
+
+  <script>
+  (() => {
+    "use strict";
+
+    const C = {
+      baud: 115200, page: 256, sector: 4096, channelBase: 0,
+      channelCount: 990, channelSize: 32, channelBytes: 990 * 32,
+      zoneBase: 0xC000, zoneCount: 10, zoneStride: 16, zoneNameSize: 12,
+      satelliteBase: 0x1FF000, satelliteCount: 7,
+      satHeader: 8, satRecord: 24, satVersion: 1,
+      satDataSize: 8 + 7 * 24 + 2, maxPacket: 128, writeChunk: 120
+    };
+    const CTCSS = [670,693,719,744,770,797,825,854,885,915,948,974,1000,1035,1072,1109,1148,1188,1230,1273,1318,1365,1413,1462,1514,1567,1598,1622,1655,1679,1713,1738,1773,1799,1835,1862,1899,1928,1966,1995,2035,2065,2107,2181,2257,2291,2336,2418,2503,2541];
+    const DCS = ["023","025","026","031","032","036","043","047","051","053","054","065","071","072","073","074","114","115","116","122","125","131","132","134","143","145","152","155","156","162","165","172","174","205","212","223","225","226","243","244","245","246","251","252","255","261","263","265","266","271","274","306","311","315","325","331","332","343","346","351","356","364","365","371","411","412","413","423","431","432","445","446","452","454","455","462","464","465","466","503","506","516","523","526","532","546","565","606","612","624","627","631","632","654","662","664","703","712","723","731","732","734","743","754"];
+    const defaults = [
+      {name:"ISS VOICE", down:437800000, up:145990000, mod:0, bw:1, tone:0},
+      {name:"ISS SSTV", down:145800000, up:0, mod:0, bw:1, tone:255},
+      {name:"ISS APRS", down:145825000, up:145825000, mod:0, bw:1, tone:255},
+      {name:"SO-50", down:436795000, up:145850000, mod:0, bw:1, tone:0},
+      {name:"AO-91", down:145960000, up:435250000, mod:0, bw:1, tone:0},
+      {name:"NOAA-15", down:137620000, up:0, mod:0, bw:1, tone:255},
+      {name:"NOAA-19", down:137100000, up:0, mod:0, bw:1, tone:255}
+    ];
+
+    const $ = (id) => document.getElementById(id);
+    let selectedPort = null;
+    let channelData = null;
+    let loadedZones = null;
+    let satelliteData = defaults.map(x => ({...x}));
+    let channelEditIndex = -1;
+    let channelEditRaw = null;
+
+    function setStatus(id, message, error = false) {
+      const el = $(id);
+      el.textContent = message;
+      el.classList.toggle("error", error);
+    }
+    function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+    function concat(a, b) {
+      const out = new Uint8Array(a.length + b.length);
+      out.set(a); out.set(b, a.length); return out;
+    }
+    function crc16(data) {
+      let crc = 0;
+      for (const byte of data) {
+        crc ^= byte << 8;
+        for (let i = 0; i < 8; i++)
+          crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) & 0xFFFF : (crc << 1) & 0xFFFF;
+      }
+      return crc;
+    }
+    function sameBytes(a, b) {
+      if (a.length !== b.length) return false;
+      for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+      return true;
+    }
+    function u24be(value) {
+      return Uint8Array.of((value >>> 16) & 255, (value >>> 8) & 255, value & 255);
+    }
+    function le32(data, at) {
+      return (data[at] | (data[at+1] << 8) | (data[at+2] << 16) | (data[at+3] << 24)) >>> 0;
+    }
+    function putLe32(data, at, value) {
+      const v = Math.round(value);
+      data[at] = v & 255; data[at+1] = (v >>> 8) & 255;
+      data[at+2] = (v >>> 16) & 255; data[at+3] = (v >>> 24) & 255;
+    }
+    function makeCpsFrame(cmd, payload = new Uint8Array()) {
+      if (payload.length > C.maxPacket) throw new Error("Paquete CPS demasiado grande");
+      const frame = new Uint8Array(8 + payload.length);
+      frame.set([0xA5,0xFF,0xFF,0xFF,cmd,payload.length]);
+      frame.set(payload, 6);
+      const crc = crc16(frame.subarray(0, 6 + payload.length));
+      frame[6 + payload.length] = crc >>> 8;
+      frame[7 + payload.length] = crc & 255;
+      return frame;
+    }
+    function makeBootPacket(cmd, args = 0, payload = new Uint8Array()) {
+      const frame = new Uint8Array(9 + payload.length);
+      frame[0] = 0xAA; frame[1] = cmd;
+      frame[2] = (args >>> 8) & 255; frame[3] = args & 255;
+      frame[4] = (payload.length >>> 8) & 255; frame[5] = payload.length & 255;
+      frame.set(payload, 6);
+      const crc = crc16(frame.subarray(1, 6 + payload.length));
+      frame[6 + payload.length] = crc >>> 8;
+      frame[7 + payload.length] = crc & 255;
+      frame[8 + payload.length] = 0x55;
+      return frame;
+    }
+
+    class SerialTransport {
+      constructor(port) {
+        this.port = port;
+        this.buffer = new Uint8Array();
+        this.waiters = [];
+        this.error = null;
+      }
+      async open() {
+        await this.port.open({baudRate:C.baud, dataBits:8, stopBits:1, parity:"none", flowControl:"none"});
+        this.reader = this.port.readable.getReader();
+        this.writer = this.port.writable.getWriter();
+        this.pump = (async () => {
+          try {
+            while (true) {
+              const {value, done} = await this.reader.read();
+              if (done) break;
+              if (value?.length) {
+                this.buffer = concat(this.buffer, value);
+                this.wake();
+              }
+            }
+          } catch (e) {
+            this.error = e;
+            this.wake();
+          }
+        })();
+      }
+      wake() {
+        for (const waiter of this.waiters.splice(0)) {
+          clearTimeout(waiter.timer);
+          waiter.resolve();
+        }
+      }
+      async waitData(timeout, deadline) {
+        if (this.buffer.length) return;
+        if (this.error) throw this.error;
+        const left = deadline - Date.now();
+        if (left <= 0) throw new Error("Tiempo de espera agotado");
+        await new Promise((resolve, reject) => {
+          const waiter = {resolve, reject, timer:null};
+          waiter.timer = setTimeout(() => {
+            this.waiters = this.waiters.filter(x => x !== waiter);
+            reject(new Error(timeout));
+          }, left);
+          this.waiters.push(waiter);
+        });
+      }
+      async write(bytes) { await this.writer.write(bytes); }
+      async readRaw(length, timeoutMs = 3000) {
+        const deadline = Date.now() + timeoutMs;
+        while (this.buffer.length < length)
+          await this.waitData("Tiempo de espera leyendo bytes", deadline);
+        const out = this.buffer.slice(0, length);
+        this.buffer = this.buffer.slice(length);
+        return out;
+      }
+      async readPacket(header, timeoutMs = 3000, maxData = 1024) {
+        const deadline = Date.now() + timeoutMs;
+        for (;;) {
+          let start = this.buffer.indexOf(header);
+          if (start < 0) {
+            this.buffer = new Uint8Array();
+            await this.waitData("Tiempo de espera leyendo paquete", deadline);
+            continue;
+          }
+          if (start > 0) this.buffer = this.buffer.slice(start);
+          if (this.buffer.length < 6) {
+            await this.waitData("Paquete incompleto", deadline);
+            continue;
+          }
+          const len = header === 0xAA
+            ? (this.buffer[4] << 8) | this.buffer[5] : this.buffer[5];
+          if (len > maxData) {
+            this.buffer = this.buffer.slice(1);
+            continue;
+          }
+          const total = header === 0xAA ? 9 + len : 8 + len;
+          if (this.buffer.length < total) {
+            await this.waitData("Paquete incompleto", deadline);
+            continue;
+          }
+          const frame = this.buffer.slice(0, total);
+          const crcStart = header === 0xAA ? 1 : 0;
+          const crcEnd = 6 + len;
+          const gotCrc = (frame[crcEnd] << 8) | frame[crcEnd + 1];
+          if (header === 0xA5 &&
+              (frame[1] !== 0xFF || frame[2] !== 0xFF || frame[3] !== 0xFF)) {
+            this.buffer = this.buffer.slice(1);
+            continue;
+          }
+          if (crc16(frame.subarray(crcStart, crcEnd)) !== gotCrc) {
+            this.buffer = this.buffer.slice(1);
+            continue;
+          }
+          if (header === 0xAA && frame[total - 1] !== 0x55) {
+            this.buffer = this.buffer.slice(1);
+            continue;
+          }
+          this.buffer = this.buffer.slice(total);
+          return {
+            command: frame[header === 0xAA ? 1 : 4],
+            status: frame[3],
+            args: (frame[2] << 8) | frame[3],
+            payload: frame.slice(6, 6 + len),
+            raw: frame
+          };
+        }
+      }
+      async close() {
+        try { await this.writer?.close(); } catch (e) { console.warn("Cierre serial de salida:", e); }
+        try { await this.reader?.cancel(); } catch (e) { console.warn("Cierre serial de entrada:", e); }
+        try { await this.pump; } catch (e) { console.warn("Lectura serial detenida:", e); }
+        try { this.writer?.releaseLock(); } catch {}
+        try { this.reader?.releaseLock(); } catch {}
+        if (this.port.readable === null && this.port.writable === null) return;
+        await this.port.close();
+      }
+    }
+
+    async function selectPort() {
+      if (!("serial" in navigator)) throw new Error("Web Serial no está disponible. Usa Chrome o Edge de escritorio.");
+      selectedPort = await navigator.serial.requestPort();
+      $("portStatus").textContent = "Puerto seleccionado; se abrirá al iniciar una operación.";
+    }
+    function assertSafeRange(addr, length) {
+      const end = addr + length;
+      const ranges = [[0,0x8000],[0xC000,0xD000],[C.satelliteBase,C.satelliteBase+C.sector]];
+      if (!Number.isSafeInteger(addr) || !Number.isSafeInteger(length) || length <= 0 ||
+          !ranges.some(([lo,hi]) => addr >= lo && end <= hi))
+        throw new Error("Dirección fuera de las áreas CPS permitidas.");
+    }
+    async function withCps(callback) {
+      if (!selectedPort) throw new Error("Primero elige el puerto serial.");
+      const transport = new SerialTransport(selectedPort);
+      let handshakeSent = false;
+      let wrote = false;
+      const client = {
+        readBlock: async (addr, len) => {
+          assertSafeRange(addr, len);
+          const payload = concat(u24be(addr), Uint8Array.of(len));
+          await transport.write(makeCpsFrame(0x52, payload));
+          const response = await transport.readPacket(0xA5, 4000, C.maxPacket);
+          if (response.command !== 0x52 || response.payload.length !== len)
+            throw new Error(`Respuesta de lectura inválida en 0x${addr.toString(16)}.`);
+          return response.payload;
+        },
+        readRange: async (addr, length, progress) => {
+          assertSafeRange(addr, length);
+          const result = new Uint8Array(length);
+          let offset = 0;
+          while (offset < length) {
+            const count = Math.min(C.maxPacket, length - offset);
+            result.set(await client.readBlock(addr + offset, count), offset);
+            offset += count;
+            progress?.(offset, length);
+            if ((offset & 0x7FF) === 0) await sleep(0);
+          }
+          return result;
+        },
+        eraseSector: async (addr) => {
+          if (addr % C.sector) throw new Error("La dirección de borrado debe alinearse a 4 KB.");
+          assertSafeRange(addr, C.sector);
+          await transport.write(makeCpsFrame(0x45, u24be(addr)));
+          const response = await transport.readPacket(0xA5, 5000, C.maxPacket);
+          if (response.command !== 0x45 || response.payload.length)
+            throw new Error(`No se confirmó el borrado de 0x${addr.toString(16)}.`);
+          wrote = true;
+        },
+        writeRange: async (addr, bytes, progress) => {
+          assertSafeRange(addr, bytes.length);
+          let offset = 0;
+          while (offset < bytes.length) {
+            const pageLeft = C.page - ((addr + offset) % C.page);
+            const count = Math.min(C.writeChunk, pageLeft, bytes.length - offset);
+            const payload = concat(u24be(addr + offset), bytes.subarray(offset, offset + count));
+            await transport.write(makeCpsFrame(0x57, payload));
+            const response = await transport.readPacket(0xA5, 5000, C.maxPacket);
+            if (response.command !== 0x57 || response.payload.length)
+              throw new Error(`No se confirmó escritura en 0x${(addr+offset).toString(16)}.`);
+            offset += count;
+            wrote = true;
+            progress?.(offset, bytes.length);
+          }
+        },
+        writeSector: async (addr, bytes) => {
+          if (bytes.length !== C.sector || addr % C.sector)
+            throw new Error("La escritura debe ser un sector completo alineado.");
+          assertSafeRange(addr, bytes.length);
+          await client.eraseSector(addr);
+          await client.writeRange(addr, bytes);
+          const check = await client.readRange(addr, bytes.length);
+          if (!sameBytes(check, bytes))
+            throw new Error(`Falló la verificación de lectura en 0x${addr.toString(16)}.`);
+        }
+      };
+      try {
+        await transport.open();
+        await transport.write(new TextEncoder().encode("HELLO"));
+        handshakeSent = true;
+        const hello = await transport.readPacket(0xA5, 5000, C.maxPacket);
+        const model = new TextDecoder().decode(hello.payload).replace(/\0/g, "").trim();
+        if (hello.command !== 0x52 || model !== "RT-950")
+          throw new Error(`Radio no compatible (respuesta: ${model || "inválida"}).`);
+        return await callback(client);
+      } finally {
+        if (handshakeSent) {
+          try {
+            await transport.write(makeCpsFrame(wrote ? 0x58 : 0x54));
+            await sleep(120);
+          } catch (e) { console.warn("No se pudo cerrar la sesión CPS limpiamente:", e); }
+        }
+        await transport.close();
+      }
+    }
+
+    function bcdDecode(bytes, offset) {
+      let value = 0;
+      for (let i = 0; i < 4; i++) {
+        const b = bytes[offset + i], hi = b >>> 4, lo = b & 15;
+        if (hi > 9 || lo > 9) return 0;
+        value = value * 100 + hi * 10 + lo;
+      }
+      return value * 10;
+    }
+    function bcdEncode(hz) {
+      const result = new Uint8Array(4);
+      let value = Math.floor(hz / 10);
+      for (let i = 0; i < 4; i++) {
+        const pair = value % 100;
+        result[i] = (Math.floor(pair / 10) << 4) | (pair % 10);
+        value = Math.floor(value / 100);
+      }
+      return result;
+    }
+    function freqMHz(hz) { return hz ? (hz / 1e6).toFixed(5) : ""; }
+    function freqFromMHz(value, allowBlank = false) {
+      if (allowBlank && String(value).trim() === "") return 0;
+      const n = Number(value);
+      if (!Number.isFinite(n) || n <= 0 || n >= 1000)
+        throw new Error("Frecuencia inválida; usa MHz entre 0 y 999,99999.");
+      return Math.round(n * 1e6 / 10) * 10;
+    }
+    function asciiBytes(text, max, field) {
+      const value = String(text).trim();
+      if (value.length > max || !/^[\x20-\x7E]*$/.test(value))
+        throw new Error(`${field}: usa hasta ${max} caracteres ASCII imprimibles.`);
+      return new TextEncoder().encode(value);
+    }
+    function channelRecord(index) {
+      return channelData.slice(index * C.channelSize, (index + 1) * C.channelSize);
+    }
+    function channelEmpty(raw) { return raw[0] === 0xFF || bcdDecode(raw, 0) === 0; }
+    function channelName(raw) {
+      let s = "";
+      for (let i = 20; i < 32 && raw[i] !== 0 && raw[i] !== 0xFF; i++) s += String.fromCharCode(raw[i]);
+      return s.trimEnd();
+    }
+    function toneLabel(raw, idxOffset, typeOffset) {
+      const type = raw[typeOffset], idx = raw[idxOffset];
+      if (type === 1 && idx < CTCSS.length) return `${(CTCSS[idx]/10).toFixed(1)} Hz`;
+      if (type === 2 && idx < DCS.length) return `DCS ${DCS[idx]}`;
+      return "Off";
+    }
+    function populateToneSelect(select) {
+      select.replaceChildren(new Option("Off", "off"));
+      CTCSS.forEach((tone, i) => select.add(new Option(`${(tone/10).toFixed(1)} Hz`, `c:${i}`)));
+      DCS.forEach((code, i) => select.add(new Option(`DCS ${code}`, `d:${i}`)));
+    }
+    function setToneSelect(select, raw, idxOffset, typeOffset) {
+      let value = "off";
+      if (raw[typeOffset] === 1 && raw[idxOffset] < CTCSS.length) value = `c:${raw[idxOffset]}`;
+      if (raw[typeOffset] === 2 && raw[idxOffset] < DCS.length) value = `d:${raw[idxOffset]}`;
+      select.value = value;
+    }
+    function applyTone(raw, value, idxOffset, typeOffset) {
+      if (value === "off") { raw[idxOffset] = 0xFF; raw[typeOffset] = 0; return; }
+      const [kind, indexText] = value.split(":");
+      const index = Number(indexText);
+      if (!Number.isInteger(index) || index < 0 || index >= (kind === "c" ? CTCSS.length : DCS.length))
+        throw new Error("Tono inválido.");
+      raw[idxOffset] = index;
+      raw[typeOffset] = kind === "c" ? 1 : 2;
+    }
+    function renderChannels() {
+      const body = $("channelRows");
+      body.replaceChildren();
+      if (!channelData) return;
+      const query = $("channelSearch").value.trim().toLowerCase();
+      const showEmpty = $("showEmpty").checked;
+      let shown = 0, used = 0;
+      for (let i = 0; i < C.channelCount; i++) {
+        const raw = channelRecord(i), empty = channelEmpty(raw);
+        if (!empty) used++;
+        if (empty && !showEmpty) continue;
+        const rx = bcdDecode(raw, 0), tx = bcdDecode(raw, 4), name = channelName(raw);
+        const haystack = `${i+1} ${name} ${freqMHz(rx)} ${freqMHz(tx)}`.toLowerCase();
+        if (query && !haystack.includes(query)) continue;
+        const row = document.createElement("tr");
+        const fields = [String(i+1), empty ? "(vacío)" : name, empty ? "" : freqMHz(rx),
+          empty ? "" : freqMHz(tx), empty ? "" : ["FM","AM","USB","LSB"][(raw[14] >>> 4) & 3] || "?"];
+        for (const text of fields) {
+          const td = document.createElement("td"); td.textContent = text; row.append(td);
+        }
+        const action = document.createElement("td");
+        const edit = document.createElement("button");
+        edit.textContent = empty ? "Crear" : "Editar";
+        edit.addEventListener("click", () => openChannelEditor(i, raw));
+        action.append(edit); row.append(action); body.append(row); shown++;
+      }
+      $("channelCount").textContent = `${used} canales ocupados; mostrando ${shown}.`;
+      if (!shown) {
+        const row = document.createElement("tr"), cell = document.createElement("td");
+        cell.colSpan = 6; cell.textContent = "No hay coincidencias."; row.append(cell); body.append(row);
+      }
+      $("newChannel").disabled = false;
+    }
+    function openChannelEditor(index, raw) {
+      channelEditIndex = index;
+      channelEditRaw = new Uint8Array(raw);
+      $("channelDialogTitle").textContent = `Canal ${index+1}`;
+      $("editName").value = channelEmpty(raw) ? "" : channelName(raw);
+      $("editRx").value = freqMHz(bcdDecode(raw,0)) || "145.00000";
+      $("editTx").value = freqMHz(bcdDecode(raw,4));
+      $("editMod").value = String((raw[14] >>> 4) & 3);
+      $("editPower").value = String(raw[12] & 3);
+      $("editBandwidth").value = String((raw[12] >>> 2) & 1);
+      $("editScrambler").checked = !!(raw[12] & 8);
+      $("editSquelch").value = String(raw[16] & 15);
+      $("editScan").checked = !!(raw[15] & 4);
+      setToneSelect($("editRxTone"), raw, 8, 10);
+      setToneSelect($("editTxTone"), raw, 9, 11);
+      $("deleteChannel").disabled = channelEmpty(raw);
+      $("channelDialog").showModal();
+    }
+    function channelFromForm() {
+      const raw = new Uint8Array(channelEditRaw);
+      const name = asciiBytes($("editName").value, 12, "Nombre");
+      const rx = freqFromMHz($("editRx").value);
+      const tx = freqFromMHz($("editTx").value, true);
+      raw.set(bcdEncode(rx), 0); raw.set(bcdEncode(tx), 4);
+      applyTone(raw, $("editRxTone").value, 8, 10);
+      applyTone(raw, $("editTxTone").value, 9, 11);
+      raw[12] = (raw[12] & 0xF0) | (Number($("editPower").value) & 3) |
+        ((Number($("editBandwidth").value) & 1) << 2) |
+        ($("editScrambler").checked ? 8 : 0);
+      raw[14] = (raw[14] & 0x0F) | ((Number($("editMod").value) & 0x0F) << 4);
+      raw[15] = (raw[15] & 0xFB) | ($("editScan").checked ? 4 : 0);
+      raw[16] = (raw[16] & 0xF0) | (Number($("editSquelch").value) & 15);
+      raw.fill(0, 20, 32); raw.set(name, 20);
+      return raw;
+    }
+    async function saveChannel(index, record) {
+      const addr = index * C.channelSize;
+      const sectorBase = Math.floor(addr / C.sector) * C.sector;
+      const offset = addr - sectorBase;
+      setStatus("channelStatus", `Guardando canal ${index+1}…`);
+      await withCps(async cps => {
+        const sector = await cps.readRange(sectorBase, C.sector);
+        sector.set(record, offset);
+        await cps.writeSector(sectorBase, sector);
+      });
+      channelData.set(record, addr);
+      renderChannels();
+      setStatus("channelStatus", `Canal ${index+1} guardado y verificado.`);
+    }
+    async function deleteChannel(index) {
+      if (!confirm(`¿Borrar la memoria ${index+1}?`)) return;
+      await saveChannel(index, new Uint8Array(C.channelSize).fill(0xFF));
+    }
+
+    function renderZones(data) {
+      const container = $("zoneRows"); container.replaceChildren();
+      for (let i = 0; i < C.zoneCount; i++) {
+        const row = document.createElement("label"); row.className = "zone-row";
+        const title = document.createElement("span"); title.textContent = `Zona ${i+1}`;
+        const input = document.createElement("input");
+        input.maxLength = C.zoneNameSize; input.dataset.zone = String(i);
+        input.value = zoneName(data, i);
+        row.append(title, input); container.append(row);
+      }
+      $("saveZones").disabled = false;
+    }
+    function zoneName(data, index) {
+      const start = index * C.zoneStride; let out = "";
+      for (let i = 0; i < C.zoneNameSize; i++) {
+        const b = data[start+i];
+        if (b === 0 || b === 0xFF) break;
+        out += String.fromCharCode(b);
+      }
+      return out.trimEnd();
+    }
+    function encodeSatellites(list) {
+      if (list.length !== C.satelliteCount) throw new Error("Se requieren siete presets.");
+      const out = new Uint8Array(C.satDataSize).fill(0xFF);
+      out.set([0x52,0x54,0x39,0x35], 0);
+      out[4] = C.satVersion; out[5] = C.satelliteCount; out[6] = 0; out[7] = 0;
+      list.forEach((preset, i) => {
+        const name = asciiBytes(preset.name, 12, `Satélite ${i+1}`);
+        if (!name.length) throw new Error(`Satélite ${i+1}: falta el nombre.`);
+        const down = freqFromMHz(preset.down);
+        const up = freqFromMHz(preset.up, true);
+        if (down < 1000000 || (up && up < 1000000))
+          throw new Error(`${preset.name}: frecuencia por debajo del mínimo admitido.`);
+        if (up && !txAllowed(up))
+          throw new Error(`${preset.name}: el uplink está fuera de los rangos TX admitidos o en una banda protegida.`);
+        if (![0,1,2,3].includes(Number(preset.mod)) ||
+            ![0,1].includes(Number(preset.bw)) ||
+            !(Number(preset.tone) === 255 || (Number(preset.tone) >= 0 && Number(preset.tone) < CTCSS.length)))
+          throw new Error(`${preset.name}: modo, ancho o tono inválido.`);
+        const at = C.satHeader + i * C.satRecord;
+        out.fill(0xFF, at, at + C.satRecord);
+        out.set(name, at);
+        putLe32(out, at+12, down); putLe32(out, at+16, up);
+        out[at+20] = Number(preset.mod); out[at+21] = Number(preset.bw);
+        out[at+22] = Number(preset.tone); out[at+23] = 0xFF;
+      });
+      const crcAt = C.satDataSize - 2, crc = crc16(out.subarray(0, crcAt));
+      out[crcAt] = crc >>> 8; out[crcAt+1] = crc & 255;
+      return out;
+    }
+    function txAllowed(hz) {
+      if ((hz >= 108000000 && hz < 137000000) ||
+          (hz >= 242900000 && hz <= 243100000) ||
+          (hz >= 406000000 && hz <= 406100000)) return false;
+      return (hz >= 137000000 && hz <= 174000000) ||
+        (hz >= 220000000 && hz <= 260000000) ||
+        (hz >= 300000000 && hz <= 390000000) ||
+        (hz >= 400000000 && hz <= 520000000);
+    }
+    function decodeSatellites(raw) {
+      const crcAt = C.satDataSize - 2;
+      if (raw.length < C.satDataSize ||
+          raw[0] !== 0x52 || raw[1] !== 0x54 || raw[2] !== 0x39 || raw[3] !== 0x35 ||
+          raw[4] !== C.satVersion || raw[5] !== C.satelliteCount ||
+          crc16(raw.subarray(0, crcAt)) !== ((raw[crcAt] << 8) | raw[crcAt+1]))
+        return null;
+      const result = [];
+      for (let i = 0; i < C.satelliteCount; i++) {
+        const at = C.satHeader + i * C.satRecord;
+        let name = "";
+        for (let j = 0; j < 12 && raw[at+j] !== 0 && raw[at+j] !== 0xFF; j++)
+          name += String.fromCharCode(raw[at+j]);
+        const item = {name:name.trimEnd(), down:le32(raw,at+12), up:le32(raw,at+16),
+          mod:raw[at+20], bw:raw[at+21], tone:raw[at+22]};
+        if (!/^[\x20-\x7E]+$/.test(item.name) || !validSatFrequency(item.down) ||
+            (item.up !== 0 && !validSatFrequency(item.up)) ||
+            item.mod > 3 || item.bw > 1 ||
+            !(item.tone === 255 || item.tone < CTCSS.length)) return null;
+        result.push(item);
+      }
+      return result;
+    }
+    function validSatFrequency(hz) { return hz >= 1000000 && hz <= 999999999; }
+    function renderSatellites() {
+      const container = $("satRows"); container.replaceChildren();
+      satelliteData.forEach((sat, i) => {
+        const row = document.createElement("div"); row.className = "sat-row";
+        const number = document.createElement("strong"); number.textContent = String(i+1);
+        row.append(number);
+        const name = inputField(row, "Nombre", sat.name, "text", 12); name.dataset.key = "name";
+        const down = inputField(row, "Downlink MHz", freqMHz(sat.down), "number"); down.step = "0.00001"; down.dataset.key = "down";
+        const up = inputField(row, "Uplink MHz", freqMHz(sat.up), "number"); up.step = "0.00001"; up.dataset.key = "up";
+        const mod = selectField(row, "Modo", [["0","FM"],["1","AM"],["2","USB"],["3","LSB"]], sat.mod); mod.dataset.key = "mod";
+        const bw = selectField(row, "Ancho", [["0","Estrecho"],["1","Ancho"]], sat.bw); bw.dataset.key = "bw";
+        const tone = selectField(row, "Tono TX", [["255","Off"], ...CTCSS.map((v,j)=>[String(j),`${(v/10).toFixed(1)} Hz`])], sat.tone); tone.dataset.key = "tone";
+        container.append(row);
+      });
+      $("saveSatellites").disabled = false;
+    }
+    function inputField(parent, title, value, type, maxLength) {
+      const label = document.createElement("label"); label.textContent = title;
+      const input = document.createElement("input"); input.type = type; input.value = value;
+      if (maxLength) input.maxLength = maxLength;
+      label.append(input); parent.append(label); return input;
+    }
+    function selectField(parent, title, options, value) {
+      const label = document.createElement("label"); label.textContent = title;
+      const select = document.createElement("select");
+      options.forEach(([v,text]) => select.add(new Option(text,v)));
+      select.value = String(value); label.append(select); parent.append(label); return select;
+    }
+    function readSatForm() {
+      return [...$("satRows").querySelectorAll(".sat-row")].map(row => {
+        const get = key => row.querySelector(`[data-key="${key}"]`).value;
+        return {name:get("name"), down:get("down"), up:get("up"),
+          mod:get("mod"), bw:get("bw"), tone:get("tone")};
+      });
+    }
+
+    async function loadChannels() {
+      setStatus("channelStatus", "Leyendo canales…");
+      await withCps(async cps => {
+        channelData = await cps.readRange(C.channelBase, C.channelBytes,
+          (n,total) => setStatus("channelStatus", `Leyendo ${Math.floor(n*100/total)}%…`));
+      });
+      renderChannels();
+      setStatus("channelStatus", "Lectura completada.");
+    }
+    async function loadZones() {
+      setStatus("zoneStatus", "Leyendo sector de zonas…");
+      loadedZones = await withCps(cps => cps.readRange(C.zoneBase, C.sector));
+      renderZones(loadedZones);
+      setStatus("zoneStatus", "Zonas leídas.");
+    }
+    async function saveZones() {
+      if (!loadedZones) throw new Error("Primero lee las zonas.");
+      const next = new Uint8Array(loadedZones);
+      for (const input of $("zoneRows").querySelectorAll("[data-zone]")) {
+        const index = Number(input.dataset.zone);
+        const name = asciiBytes(input.value, C.zoneNameSize, `Zona ${index+1}`);
+        const at = index * C.zoneStride;
+        next.fill(0xFF, at, at+C.zoneNameSize);
+        next.set(name, at);
+      }
+      setStatus("zoneStatus", "Guardando y verificando nombres…");
+      await withCps(async cps => {
+        const sector = await cps.readRange(C.zoneBase, C.sector);
+        for (let i = 0; i < C.zoneCount; i++) {
+          const at = i*C.zoneStride;
+          sector.set(next.subarray(at,at+C.zoneNameSize),at);
+        }
+        await cps.writeSector(C.zoneBase, sector);
+        loadedZones = sector;
+      });
+      setStatus("zoneStatus", "Nombres de zonas guardados y verificados.");
+    }
+    async function loadSatellites() {
+      setStatus("satStatus", "Leyendo tabla de satélites…");
+      const raw = await withCps(cps => cps.readRange(C.satelliteBase, C.satDataSize));
+      const parsed = decodeSatellites(raw);
+      satelliteData = parsed || defaults.map(x => ({...x}));
+      renderSatellites();
+      setStatus("satStatus", parsed
+        ? "Tabla personalizada leída."
+        : "No hay tabla personalizada válida; se muestran los valores de fábrica del firmware.");
+    }
+    async function saveSatellites() {
+      const data = encodeSatellites(readSatForm());
+      setStatus("satStatus", "Guardando tabla y verificando…");
+      await withCps(async cps => {
+        const sector = await cps.readRange(C.satelliteBase, C.sector);
+        sector.fill(0xFF, 0, C.satDataSize);
+        sector.set(data, 0);
+        await cps.writeSector(C.satelliteBase, sector);
+      });
+      satelliteData = decodeSatellites(data);
+      setStatus("satStatus", "Presets guardados y verificados. Reinicia la radio para que el menú los cargue.");
+    }
+    function base64(bytes) {
+      let binary = "";
+      for (let i = 0; i < bytes.length; i += 0x8000)
+        binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      return btoa(binary);
+    }
+    async function backupData() {
+      setStatus("channelStatus", "Creando backup de canales, zonas y satélites…");
+      const backup = await withCps(async cps => ({
+        model:"RT-950 Pro",
+        createdAt:new Date().toISOString(),
+        channels:await cps.readRange(C.channelBase, C.channelBytes,
+          (n,total) => setStatus("channelStatus", `Backup: canales ${Math.floor(n*100/total)}%…`)),
+        zones:await cps.readRange(C.zoneBase, C.sector),
+        satellites:await cps.readRange(C.satelliteBase, C.sector)
+      }));
+      const json = JSON.stringify({
+        model:backup.model, createdAt:backup.createdAt,
+        channels:base64(backup.channels), zones:base64(backup.zones),
+        satellites:base64(backup.satellites)
+      }, null, 2);
+      downloadBlob(`rt950-backup-${new Date().toISOString().slice(0,10)}.json`,
+        new Blob([json], {type:"application/json"}));
+      setStatus("channelStatus", "Backup descargado.");
+    }
+    function downloadBlob(filename, blob) {
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob); link.download = filename;
+      link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    }
+
+    async function readUntilFooter(transport, timeoutMs = 3000) {
+      return transport.readPacket(0xAA, timeoutMs, 1024);
+    }
+    function validateBtf(data) {
+      if (data.length < 0x420) throw new Error("Archivo BTF demasiado pequeño.");
+      const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+      const sp = view.getUint32(0, true), reset = view.getUint32(4, true);
+      const model = new TextDecoder().decode(data.subarray(0x3E0,0x3EC)).replace(/\0/g,"").trim();
+      if (model !== "RT-950") throw new Error(`El BTF es para "${model || "modelo desconocido"}", no RT-950.`);
+      if (sp < 0x20000000 || sp > 0x20018000 ||
+          (reset & 0xFFFFFFFE) < 0x08003000 || (reset & 0xFFFFFFFE) > 0x080FFFFE)
+        throw new Error("La tabla de vectores no coincide con el mapa de memoria esperado.");
+      return {model, sp, reset, key:data.slice(0x400,0x410)};
+    }
+    async function uploadFirmware() {
+      if (!selectedPort) throw new Error("Elige el puerto serial.");
+      if (!$("flashAcknowledged").checked)
+        throw new Error("Confirma que guardaste el firmware original antes de actualizar.");
+      const file = $("btfFile").files[0];
+      if (!file) throw new Error("Selecciona un archivo .BTF.");
+      const data = new Uint8Array(await file.arrayBuffer());
+      const info = validateBtf(data);
+      const blocks = Math.ceil(data.length / 1024);
+      if (!confirm(`Se instalará firmware ${info.model} (${data.length} bytes, ${blocks} bloques). ¿Continuar?`))
+        return;
+      const direct = $("directBootloader").checked;
+      const transport = new SerialTransport(selectedPort);
+      const progress = $("uploadProgress");
+      progress.value = 0;
+      setStatus("firmwareStatus", `Validado: ${info.model}. Abriendo puerto…`);
+      await transport.open();
+      try {
+        if (!direct) {
+          await transport.write(new TextEncoder().encode("PROGRAMBT9000U"));
+          const ack1 = await transport.readRaw(1, 3000);
+          if (ack1[0] !== 0x06) throw new Error("La radio no respondió al handshake de programación.");
+          await transport.write(new TextEncoder().encode("UPDATE"));
+          const ack2 = await transport.readRaw(1, 3000);
+          if (ack2[0] !== 0x06) throw new Error("La radio no confirmó UPDATE.");
+          await sleep(30);
+        } else {
+          await sleep(500);
+        }
+
+        setStatus("firmwareStatus", "Buscando bootloader…");
+        let probe = null;
+        const probePacket = makeBootPacket(0x42);
+        const deadline = Date.now() + (direct ? 1500 : 15000);
+        while (Date.now() < deadline) {
+          await transport.write(probePacket);
+          try {
+            probe = await readUntilFooter(transport, 60);
+            if (probe.command === 0x42) break;
+            probe = null;
+          } catch (e) {
+            if (!String(e.message).includes("Tiempo de espera") &&
+                !String(e.message).includes("Paquete incompleto")) throw e;
+          }
+          await sleep(20);
+        }
+        if (!probe) throw new Error("No respondió el bootloader. Revisa el modo PTT/cable y vuelve a intentarlo.");
+        await sleep(200);
+        transport.buffer = new Uint8Array();
+
+        const command = async (cmd,args,payload,timeout=5000) => {
+          await transport.write(makeBootPacket(cmd,args,payload));
+          const response = await readUntilFooter(transport,timeout);
+          if (response.command !== cmd || response.status !== 0x06)
+            throw new Error(`Bootloader rechazó comando 0x${cmd.toString(16)} (resultado 0x${response.status.toString(16)}).`);
+          return response;
+        };
+        setStatus("firmwareStatus", "Verificando versión de bootloader…");
+        await command(0x0A,0,new TextEncoder().encode("BOOTLOADER_V3"));
+        const modelSignature = data.slice(0x3E0,0x400);
+        await command(0x02,0,modelSignature);
+        const count = new Uint8Array([((blocks-1) >>> 8)&255, (blocks-1)&255]);
+        await command(0x04,0,count);
+        for (let seq = 0; seq < blocks; seq++) {
+          const block = new Uint8Array(1024);
+          block.set(data.subarray(seq*1024, Math.min(data.length,(seq+1)*1024)));
+          await command(0x03,seq,block,10000);
+          progress.value = Math.floor((seq+1)*100/blocks);
+          setStatus("firmwareStatus", `Escribiendo firmware: bloque ${seq+1}/${blocks}`);
+          await sleep(0);
+        }
+        await command(0x45,0,new Uint8Array(),10000);
+        setStatus("firmwareStatus", "Actualización terminada. No apagues la radio hasta que reinicie.");
+      } finally {
+        await transport.close();
+      }
+    }
+
+    document.querySelectorAll("nav [data-tab]").forEach(button => {
+      button.addEventListener("click", () => {
+        document.querySelectorAll("nav [data-tab]").forEach(x => x.classList.toggle("active", x === button));
+        document.querySelectorAll(".panel").forEach(x => x.classList.toggle("active", x.id === button.dataset.tab));
+      });
+    });
+    $("choosePort").addEventListener("click", async () => {
+      try { await selectPort(); } catch (e) { setStatus("portStatus", e.message, true); }
+    });
+    $("uploadFirmware").addEventListener("click", async () => {
+      $("uploadFirmware").disabled = true;
+      try { await uploadFirmware(); } catch (e) { setStatus("firmwareStatus", e.message, true); }
+      finally { $("uploadFirmware").disabled = false; }
+    });
+    $("loadChannels").addEventListener("click", async () => {
+      $("loadChannels").disabled = true;
+      try { await loadChannels(); } catch (e) { setStatus("channelStatus", e.message, true); }
+      finally { $("loadChannels").disabled = false; }
+    });
+    $("channelSearch").addEventListener("input", renderChannels);
+    $("showEmpty").addEventListener("change", renderChannels);
+    $("newChannel").addEventListener("click", () => {
+      if (!channelData) return;
+      let index = -1;
+      for (let i = 0; i < C.channelCount; i++) if (channelEmpty(channelRecord(i))) { index = i; break; }
+      if (index < 0) { setStatus("channelStatus", "No quedan memorias libres.", true); return; }
+      const raw = new Uint8Array(C.channelSize).fill(0);
+      raw[8] = raw[9] = 0xFF; raw[12] = 0; raw[14] = 0; raw[15] = 0;
+      openChannelEditor(index, raw);
+    });
+    $("channelForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      try {
+        const record = channelFromForm();
+        $("channelDialog").close();
+        await saveChannel(channelEditIndex, record);
+      } catch (e2) { setStatus("channelStatus", e2.message, true); }
+    });
+    $("cancelChannel").addEventListener("click", () => $("channelDialog").close());
+    $("deleteChannel").addEventListener("click", async () => {
+      try { await deleteChannel(channelEditIndex); $("channelDialog").close(); }
+      catch (e) { setStatus("channelStatus", e.message, true); }
+    });
+    populateToneSelect($("editRxTone")); populateToneSelect($("editTxTone"));
+    $("loadZones").addEventListener("click", async () => {
+      $("loadZones").disabled = true;
+      try { await loadZones(); } catch (e) { setStatus("zoneStatus", e.message, true); }
+      finally { $("loadZones").disabled = false; }
+    });
+    $("saveZones").addEventListener("click", async () => {
+      $("saveZones").disabled = true;
+      try { await saveZones(); } catch (e) { setStatus("zoneStatus", e.message, true); }
+      finally { $("saveZones").disabled = false; }
+    });
+    $("loadSatellites").addEventListener("click", async () => {
+      $("loadSatellites").disabled = true;
+      try { await loadSatellites(); } catch (e) { setStatus("satStatus", e.message, true); }
+      finally { $("loadSatellites").disabled = false; }
+    });
+    $("saveSatellites").addEventListener("click", async () => {
+      $("saveSatellites").disabled = true;
+      try { await saveSatellites(); } catch (e) { setStatus("satStatus", e.message, true); }
+      finally { $("saveSatellites").disabled = false; }
+    });
+    $("backupData").addEventListener("click", async () => {
+      $("backupData").disabled = true;
+      try { await backupData(); } catch (e) { setStatus("channelStatus", e.message, true); }
+      finally { $("backupData").disabled = false; }
+    });
+    renderSatellites();
+    if (!("serial" in navigator))
+      setStatus("portStatus", "Este navegador no ofrece Web Serial; usa Chrome/Edge de escritorio en localhost.", true);
+  })();
+  </script>
+</body>
+</html>

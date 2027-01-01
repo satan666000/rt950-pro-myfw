@@ -81,6 +81,7 @@ int main(void)
 #include "app/channel.h"
 #include "app/menu.h"
 #include "app/freq_entry.h"
+#include "app/satellite.h"
 #include "app/dtmf.h"
 #include "app/splash.h"
 #include "app/vfo.h"
@@ -1053,6 +1054,7 @@ static void app_init(void)
     /* Radio subsystems (software init only - RF hardware skipped) ------ */
     dbg_puts("[DBG] radio_init...\n");
     radio_init();   /* radio_init → vfo_init internally */
+    satellite_init();
     IWDG_FEED();
     dbg_puts("[DBG] vox+scanner+dtmf...\n");
     vox_init();
