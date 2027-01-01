@@ -2,7 +2,7 @@
  * zone_browser.h - Zone selection browser for the RT-950 Pro
  *
  * 10 zones at flash 0x00C000 (16 bytes per name).
- * Zone selection filters which channels are visible in memory mode.
+ * Zone selection controls the channel filter used by memory scanning.
  */
 
 #ifndef APP_ZONE_BROWSER_H
@@ -22,7 +22,7 @@ void zone_browser_handle_encoder(int8_t direction);
 /* Draw zone list */
 void zone_browser_draw(void);
 
-/* Get currently selected zone (0-9), or 0xFF if none */
+/* Get selected zone (0-9), ZONE_MAP_ALL, or ZONE_MAP_SELECTION_CANCEL. */
 uint8_t zone_browser_get_selected(void);
 
 /* Read zone name from flash (0-9) into buf (16 bytes) */

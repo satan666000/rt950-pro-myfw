@@ -1,8 +1,8 @@
 # Browser CPS
 
 `tools/rt950-cps.html` is a dependency-free browser app for installing `.BTF`
-firmware and editing the custom firmware's channels, zone names, and seven
-satellite presets.
+firmware and editing the custom firmware's channels, zone names and membership,
+and seven satellite presets.
 
 ## Start
 
@@ -20,19 +20,23 @@ model-matching `.BTF` file.
 ## Supported configuration
 
 - **Channels:** 990 records, 32 bytes each. The editor preserves the rest of a
-  4 KB flash sector when saving or deleting a channel.
-- **Zones:** the ten 12-character zone names used by `zone_browser.c`. The
-  current firmware does not implement channel-to-zone membership editing.
+  4 KB flash sector when saving or deleting a channel, and can assign each
+  memory to one of ten zones or leave it unassigned.
+- **Zones:** ten 12-character names plus a CRC-protected channel membership
+  table in the reserved sector at `0x1FE000`. The radio's Zone menu selects a
+  zone or all channels; memory scanning respects the selected zone per VFO.
 - **Satellite presets:** seven editable entries loaded by the firmware at
   startup. After writing the table, restart the radio. The SO-50 74.4 Hz
   activation burst is not implemented.
 
 The CPS firmware accepts reads, writes, and erases only within channel memory,
-the zone-name sector, and the reserved satellite-config sector. Calibration
-flash and other firmware data are not writable through this CPS interface.
-Writes are read-modify-erased, rewritten, and read back for verification.
+the zone-name sector, the zone-membership sector, and the reserved
+satellite-config sector. Calibration flash and other firmware data are not
+writable through this CPS interface. Writes are read-modify-erased, rewritten,
+and read back for verification.
 
-The browser can export channel, zone, and satellite data as a JSON backup.
+The browser can export channel, zone-name, zone-membership, and satellite data
+as a JSON backup.
 The bootloader cannot read back firmware; obtain and keep the official OEM
 `.BTF` separately before updating. Out-of-band transmit remains subject to
 local regulations and licensing.

@@ -74,11 +74,15 @@ void spectrum_enter(uint8_t chip);
 void spectrum_exit(void);
 
 /*
- * spectrum_poll - Call from main loop while spectrum is active.
- * Performs one full sweep, updates the display, handles input.
+ * spectrum_poll - Call from display refresh while spectrum is active.
+ * Sweeps a small number of bins per call to keep the main loop responsive.
  * Returns nonzero while spectrum mode is active.
  */
 int spectrum_poll(void);
+
+/* Route normal radio key/encoder events here while the spectrum is active. */
+void spectrum_handle_key(uint8_t key);
+void spectrum_handle_encoder(int8_t direction);
 
 /*
  * spectrum_is_active - Returns nonzero if spectrum mode is running.

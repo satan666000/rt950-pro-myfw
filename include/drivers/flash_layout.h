@@ -183,7 +183,8 @@ typedef struct __attribute__((packed)) {
 #define FLASH_ADDR_FONT_DISPLAY 0x1D35C8   /* Display font (192 B/glyph) V0.27 lit @ 0x080147C8 */
 #define FLASH_ADDR_FONT_DISP_ALT 0x1D4090  /* Alternate display V0.27 lit @ 0x080147CC */
 
-/* Custom satellite presets in the final sector documented as reserved/free. */
+/* Custom zone membership and satellite configuration in reserved flash. */
+#define FLASH_ADDR_ZONE_MEMBERSHIP 0x1FE000
 #define FLASH_ADDR_SATELLITE_CONFIG 0x1FF000
 
 /* Wear-leveling parameters ------------------------------------------ */

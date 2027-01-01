@@ -22,6 +22,7 @@
 #include "app/vfo.h"
 #include "app/settings.h"
 #include "app/audio.h"
+#include "app/spectrum.h"
 #include "drivers/bk4829.h"
 #include "drivers/calibration.h"
 
@@ -89,7 +90,7 @@ static int get_rx_tx_vfos(radio_vfo_t *rx_vfo, radio_vfo_t *tx_vfo)
 
 void crossband_poll(void)
 {
-    if (mode == XBAND_OFF) return;
+    if (mode == XBAND_OFF || spectrum_is_active()) return;
 
     /* Don't interfere with manual PTT */
     if (radio_is_transmitting() && !relaying) return;
@@ -99,9 +100,8 @@ void crossband_poll(void)
     if (relaying) {
         /* Check if RX carrier is still present */
         int have_signal = get_rx_tx_vfos(&rx_vfo, &tx_vfo);
-        const vfo_state_t *vs_rx = vfo_get_state(rx_vfo);
-
-        if (have_signal && bk4829_is_squelch_open(vs_rx->chip)) {
+        if (have_signal &&
+            bk4829_is_squelch_open(vfo_get_state(rx_vfo)->chip)) {
             hang_countdown = HANG_TIME_TICKS;
 
             /* Enforce TOT */

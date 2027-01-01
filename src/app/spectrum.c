@@ -22,7 +22,6 @@
 #include "app/spectrum.h"
 #include "app/display.h"
 #include "app/keypad.h"
-#include "app/encoder.h"
 #include "drivers/bk4829.h"
 #include "drivers/lcd.h"
 
@@ -31,6 +30,11 @@
 /* State ------------------------------------------------------------------ */
 
 static spectrum_state_t spec;
+static uint16_t sweep_bin;
+static uint32_t sweep_freq;
+static uint32_t sweep_step;
+
+#define SPEC_BINS_PER_POLL 8
 
 /* RSSI-to-bar height scaling.
  * REG_0C raw value is 16-bit but useful RSSI range is roughly 0-1023.
@@ -133,29 +137,35 @@ static void draw_bar(uint16_t bin)
         lcd_fill_rect(x, bar_bottom - 2, 1, 2, COLOR_CYAN);
 }
 
-/* Perform one full sweep */
-static void do_sweep(void)
+static void reset_sweep(void)
 {
-    uint32_t step_per_bin = spec.span / SPEC_NUM_BINS;
-    if (step_per_bin < spec.step)
-        step_per_bin = spec.step;
+    uint32_t half = spec.span / 2;
+    sweep_bin = 0;
+    sweep_freq = spec.center_freq - half;
+    sweep_step = spec.span / SPEC_NUM_BINS;
+    if (sweep_step < spec.step)
+        sweep_step = spec.step;
+}
 
-    uint32_t freq = spec.center_freq - spec.span / 2;
-
-    for (uint16_t i = 0; i < SPEC_NUM_BINS; i++) {
-        bk4829_set_frequency(spec.chip, freq);
+static void do_sweep_chunk(void)
+{
+    for (uint8_t count = 0; count < SPEC_BINS_PER_POLL; count++) {
+        bk4829_set_frequency(spec.chip, sweep_freq);
         uint16_t raw = bk4829_read_rssi(spec.chip);
 
         if (spec.mode == SPEC_MODE_PEAK) {
-            spec.rssi[i] = raw;
-            if (raw > spec.peak[i])
-                spec.peak[i] = raw;
+            spec.rssi[sweep_bin] = raw;
+            if (raw > spec.peak[sweep_bin])
+                spec.peak[sweep_bin] = raw;
         } else {
-            spec.rssi[i] = raw;
+            spec.rssi[sweep_bin] = raw;
         }
 
-        draw_bar(i);
-        freq += step_per_bin;
+        draw_bar(sweep_bin);
+        sweep_freq += sweep_step;
+        sweep_bin++;
+        if (sweep_bin >= SPEC_NUM_BINS)
+            reset_sweep();
     }
 }
 
@@ -170,10 +180,9 @@ static void clamp_center(void)
 }
 
 /* Handle encoder rotation */
-static void handle_encoder(void)
+void spectrum_handle_encoder(int8_t dir)
 {
-    int8_t dir = encoder_poll();
-    if (dir == 0)
+    if (!spec.active || dir == 0)
         return;
 
     /* Shift center frequency by step * 10 per detent */
@@ -186,22 +195,20 @@ static void handle_encoder(void)
 
     spec.center_freq = new_center;
     clamp_center();
+    reset_sweep();
     draw_header();
 }
 
 /* Handle key events */
-static int handle_keys(void)
+void spectrum_handle_key(uint8_t key)
 {
-    key_event_t evt;
-    keypad_get_event(&evt);
+    if (!spec.active)
+        return;
 
-    if (evt.type != KEY_EVT_PRESS)
-        return 1;
-
-    switch (evt.key) {
+    switch (key) {
     case KEY_C_MENU:
-        /* Exit spectrum mode */
-        return 0;
+        spectrum_exit();
+        return;
 
     case KEY_1:
         /* Decrease span */
@@ -210,6 +217,7 @@ static int handle_keys(void)
             if (spec.span < SPEC_MIN_SPAN)
                 spec.span = SPEC_MIN_SPAN;
             clamp_center();
+            reset_sweep();
             draw_header();
         }
         break;
@@ -221,6 +229,7 @@ static int handle_keys(void)
             if (spec.span > SPEC_MAX_SPAN)
                 spec.span = SPEC_MAX_SPAN;
             clamp_center();
+            reset_sweep();
             draw_header();
         }
         break;
@@ -231,6 +240,7 @@ static int handle_keys(void)
             spec.step /= 2;
             if (spec.step < SPEC_MIN_STEP)
                 spec.step = SPEC_MIN_STEP;
+            reset_sweep();
             draw_footer();
         }
         break;
@@ -241,6 +251,7 @@ static int handle_keys(void)
             spec.step *= 2;
             if (spec.step > SPEC_MAX_STEP)
                 spec.step = SPEC_MAX_STEP;
+            reset_sweep();
             draw_footer();
         }
         break;
@@ -253,6 +264,7 @@ static int handle_keys(void)
             spec.mode = SPEC_MODE_FROZEN;
         else
             spec.mode = SPEC_MODE_LIVE;
+        reset_sweep();
         draw_header();
         break;
 
@@ -286,8 +298,6 @@ static int handle_keys(void)
     default:
         break;
     }
-
-    return 1;
 }
 
 /* Public API ------------------------------------------------------------- */
@@ -300,6 +310,7 @@ void spectrum_init(void)
     spec.step        = SPEC_DEFAULT_STEP;
     spec.mode        = SPEC_MODE_LIVE;
     spec.marker_bin  = SPEC_NUM_BINS / 2;
+    reset_sweep();
 }
 
 void spectrum_enter(uint8_t chip)
@@ -307,6 +318,8 @@ void spectrum_enter(uint8_t chip)
     spectrum_init();
     spec.chip   = chip;
     spec.active = 1;
+    clamp_center();
+    reset_sweep();
 
     /* Mute the other chip to avoid interference */
     bk4829_write_reg(chip ^ 1, 0x30, 0x0000);
@@ -334,17 +347,9 @@ int spectrum_poll(void)
     if (!spec.active)
         return 0;
 
-    /* Handle user input */
-    if (!handle_keys()) {
-        spectrum_exit();
-        return 0;
-    }
-
-    handle_encoder();
-
     /* Perform sweep unless frozen */
     if (spec.mode != SPEC_MODE_FROZEN)
-        do_sweep();
+        do_sweep_chunk();
 
     draw_footer();
 

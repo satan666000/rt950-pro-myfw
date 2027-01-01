@@ -52,6 +52,7 @@ SRCS = \
 	$(SRC_DIR)/app/text_input.c \
 	$(SRC_DIR)/app/dtmf_contacts.c \
 	$(SRC_DIR)/app/zone_browser.c \
+	$(SRC_DIR)/app/zone_map.c \
 	$(SRC_DIR)/app/bluetooth.c \
 	$(SRC_DIR)/app/noaa.c \
 	$(SRC_DIR)/app/crossband.c \
@@ -149,6 +150,11 @@ host-test:
 		-o $(BUILD_DIR)/satellite-test src/app/satellite.c \
 		src/drivers/flash_crc.c tests/satellite_test.c
 	@$(BUILD_DIR)/satellite-test
+	@$(HOST_CC) -std=c11 -Wall -Wextra -Wshadow -Werror \
+		-ffunction-sections -fdata-sections -Wl,--gc-sections -I$(INC_DIR) \
+		-o $(BUILD_DIR)/zone-map-test src/app/channel.c src/app/zone_map.c \
+		src/drivers/flash_crc.c tests/zone_map_test.c
+	@$(BUILD_DIR)/zone-map-test
 
 # Link
 $(ELF): $(OBJS)

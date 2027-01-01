@@ -79,6 +79,7 @@ int main(void)
 #include "app/power.h"
 #include "app/fm_radio.h"
 #include "app/channel.h"
+#include "app/zone_map.h"
 #include "app/menu.h"
 #include "app/freq_entry.h"
 #include "app/satellite.h"
@@ -1054,6 +1055,7 @@ static void app_init(void)
     /* Radio subsystems (software init only - RF hardware skipped) ------ */
     dbg_puts("[DBG] radio_init...\n");
     radio_init();   /* radio_init → vfo_init internally */
+    zone_map_init();
     satellite_init();
     IWDG_FEED();
     dbg_puts("[DBG] vox+scanner+dtmf...\n");

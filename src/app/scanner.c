@@ -15,6 +15,7 @@
 #include "app/scanner.h"
 #include "app/vfo.h"
 #include "app/channel.h"
+#include "app/zone_map.h"
 #include "drivers/bk4829.h"
 
 /* Timing constants (in poll ticks at ~100Hz ~ 10ms each) */
@@ -90,7 +91,9 @@ void scanner_start(scan_mode_t mode)
     settle_counter  = 0;
 
     if (mode == SCAN_MEMORY) {
-        current_channel = channel_find_next_scannable(current_channel, +1);
+        uint8_t zone = zone_map_get_active((uint8_t)vfo_get_active());
+        current_channel = channel_find_next_scannable_in_zone(current_channel,
+                                                               +1, zone);
     }
 }
 
@@ -219,10 +222,12 @@ void scanner_poll(void)
             vfo_step(+1);
         }
     } else {
-        uint16_t next = channel_find_next_scannable(current_channel, +1);
+        uint8_t zone = zone_map_get_active((uint8_t)active_vfo);
+        uint16_t next = channel_find_next_scannable_in_zone(current_channel,
+                                                            +1, zone);
         if (next == 0xFFFF) {
             /* Wrap around to beginning of channel list */
-            next = channel_find_next_scannable(0, +1);
+            next = channel_find_next_scannable_in_zone(0, +1, zone);
             if (next == 0xFFFF) {
                 /* No scannable channels at all */
                 scanner_stop();

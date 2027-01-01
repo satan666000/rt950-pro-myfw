@@ -1,5 +1,5 @@
 /*
- * menu.c - Hierarchical 13-category menu for the RT-950 Pro
+ * menu.c - Hierarchical 14-category menu for the RT-950 Pro
  *
  * 4-state machine: CLOSED -> CATEGORY -> LIST -> EDIT
  * Get/set functions read from and write to real hardware modules.
@@ -39,7 +39,9 @@
 #include "app/text_input.h"
 #include "app/aprs.h"
 #include "app/satellite.h"
+#include "app/spectrum.h"
 #include "app/crossband.h"
+#include "app/zone_browser.h"
 #include "drivers/bk4829.h"
 #include "drivers/flash_layout.h"
 #include "drivers/lcd.h"
@@ -440,14 +442,13 @@ static const menu_item_t cat_satellites[] = {
 };
 
 /*
- * Category table (OEM order @ 0x0805B3D0, then custom satellites category).
- * Zone (0x13) and User Key (0x18) are stub categories in both
- * OEM V0.27 and our code - minimal implementation.
+ * Category table (OEM order @ 0x0805B3D0, then custom radio tools).
+ * Zone and Spectrum open their dedicated interfaces; User Key remains a stub.
  */
 
 static const menu_category_t categories[MENU_CATEGORY_COUNT] = {
     { "VOX",         cat_vox,       3 },
-    { "Zone",        NULL,          0 },   /* OEM ID 0x13 - stub */
+    { "Zone",        NULL,          0 },
     { "VFO & CH",    cat_vfo_ch,    5 },
     { "CTCSS DCS",   cat_ctcss_dcs, 6 },
     { "Radio Set",   cat_radio_set, 13 },
@@ -459,6 +460,7 @@ static const menu_category_t categories[MENU_CATEGORY_COUNT] = {
     { "Reset",       cat_reset,     1 },
     { "About",       cat_about,     1 },
     { "Satellites",  cat_satellites, 2 },
+    { "Spectrum",    NULL,          0 },
 };
 
 /* State */
@@ -758,7 +760,13 @@ void menu_handle_key(uint8_t key)
     case MENU_STATE_CATEGORY:
         if (key == KEY_C_MENU) {
             const menu_category_t *c = cur_cat();
-            if (c->items && c->count > 0) {
+            if (cur_category == MENU_CATEGORY_ZONE) {
+                menu_close();
+                zone_browser_open();
+            } else if (cur_category == MENU_CATEGORY_SPECTRUM) {
+                menu_close();
+                spectrum_enter(vfo_get_state(vfo_get_active())->chip);
+            } else if (c->items && c->count > 0) {
                 cur_item_idx = 0;
                 list_scroll = 0;
                 state = MENU_STATE_LIST;
@@ -847,7 +855,13 @@ static void draw_category_view(void)
     display_draw_text(MENU_X_PAD, 65, ">", COLOR_WHITE, COLOR_BLACK);
     display_printf(MENU_X_PAD + 16, 65, COLOR_WHITE, COLOR_BLACK,
                    "%s", categories[cur_category].name);
-    if (categories[cur_category].count > 0)
+    if (cur_category == MENU_CATEGORY_ZONE)
+        display_draw_text(MENU_X_PAD + 16, 85, "Select zone / all channels",
+                          COLOR_CYAN, COLOR_BLACK);
+    else if (cur_category == MENU_CATEGORY_SPECTRUM)
+        display_draw_text(MENU_X_PAD + 16, 85, "Open band scope",
+                          COLOR_CYAN, COLOR_BLACK);
+    else if (categories[cur_category].count > 0)
         display_printf(MENU_X_PAD + 16, 85, COLOR_CYAN, COLOR_BLACK,
                        "%u items", (unsigned)categories[cur_category].count);
     else

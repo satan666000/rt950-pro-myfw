@@ -103,7 +103,7 @@
       <h2>Instalar o actualizar firmware</h2>
       <p>Usa un archivo <code>.BTF</code> del RT-950 Pro. La transferencia usa el bootloader OEM por UART a 115200 baudios.</p>
       <div class="actions">
-        <a class="button" href="https://github.com/satan666000/rt950-pro-myfw/releases/download/v0.2.8/rt950-custom.BTF" download>Descargar firmware de esta versión</a>
+        <a class="button" href="https://github.com/satan666000/rt950-pro-myfw/releases/download/v0.2.9/rt950-custom.BTF" download>Descargar firmware de esta versión</a>
       </div>
       <div class="grid">
         <label>Archivo BTF
@@ -137,16 +137,16 @@
       <div id="channelCount" class="muted"></div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>#</th><th>Nombre</th><th>RX MHz</th><th>TX MHz</th><th>Modo</th><th></th></tr></thead>
-          <tbody id="channelRows"><tr><td colspan="6" class="muted">Lee los canales para empezar.</td></tr></tbody>
+          <thead><tr><th>#</th><th>Nombre</th><th>Zona</th><th>RX MHz</th><th>TX MHz</th><th>Modo</th><th></th></tr></thead>
+          <tbody id="channelRows"><tr><td colspan="7" class="muted">Lee los canales para empezar.</td></tr></tbody>
         </table>
       </div>
       <div id="channelStatus" class="status" role="status"></div>
     </section>
 
     <section id="zones" class="panel">
-      <h2>Nombres de zonas</h2>
-      <p class="muted">El firmware expone diez nombres de zona (12 caracteres cada uno); no guarda una asignación de canales a zonas.</p>
+      <h2>Zonas y asignación de canales</h2>
+      <p class="muted">Edita los diez nombres y asigna cada canal a una zona. La exploración de memorias del firmware respeta la zona activa; “Sin zona” no aparecerá en una zona concreta.</p>
       <div class="actions"><button id="loadZones" class="primary">Leer zonas del radio</button><button id="saveZones" disabled>Guardar nombres</button></div>
       <div id="zoneRows"></div>
       <div id="zoneStatus" class="status" role="status"></div>
@@ -186,6 +186,9 @@
           <label>Ancho
             <select id="editBandwidth"><option value="0">Estrecho</option><option value="1">Ancho</option></select>
           </label>
+          <label>Zona
+            <select id="editZone"><option value="255">Sin zona</option></select>
+          </label>
           <label><span><input id="editScrambler" type="checkbox"> Scrambler</span></label>
           <label>Tono RX
             <select id="editRxTone"></select>
@@ -222,6 +225,8 @@
       baud: 115200, page: 256, sector: 4096, channelBase: 0,
       channelCount: 990, channelSize: 32, channelBytes: 990 * 32,
       zoneBase: 0xC000, zoneCount: 10, zoneStride: 16, zoneNameSize: 12,
+      zoneMapBase: 0x1FE000, zoneMapHeader: 12,
+      zoneMapDataSize: 12 + 990 + 2, zoneMapVersion: 1,
       satelliteBase: 0x1FF000, satelliteCount: 7,
       satHeader: 8, satRecord: 24, satVersion: 1,
       satDataSize: 8 + 7 * 24 + 2, maxPacket: 128, writeChunk: 120
@@ -242,6 +247,8 @@
     let selectedPort = null;
     let channelData = null;
     let loadedZones = null;
+    let loadedZoneMap = null;
+    let loadedZoneMapValid = false;
     let satelliteData = defaults.map(x => ({...x}));
     let channelEditIndex = -1;
     let channelEditRaw = null;
@@ -430,7 +437,9 @@
     }
     function assertSafeRange(addr, length) {
       const end = addr + length;
-      const ranges = [[0,0x8000],[0xC000,0xD000],[C.satelliteBase,C.satelliteBase+C.sector]];
+      const ranges = [[0,0x8000],[0xC000,0xD000],
+        [C.zoneMapBase,C.zoneMapBase+C.sector],
+        [C.satelliteBase,C.satelliteBase+C.sector]];
       if (!Number.isSafeInteger(addr) || !Number.isSafeInteger(length) || length <= 0 ||
           !ranges.some(([lo,hi]) => addr >= lo && end <= hi))
         throw new Error("Dirección fuera de las áreas CPS permitidas.");
@@ -555,6 +564,37 @@
     function channelRecord(index) {
       return channelData.slice(index * C.channelSize, (index + 1) * C.channelSize);
     }
+    function decodeZoneMap(sector) {
+      const raw = sector.subarray(0, C.zoneMapDataSize);
+      const crcAt = C.zoneMapDataSize - 2;
+      if (raw.length < C.zoneMapDataSize ||
+          raw[0] !== 0x5A || raw[1] !== 0x4D || raw[2] !== 0x41 || raw[3] !== 0x50 ||
+          raw[4] !== C.zoneMapVersion || raw[5] !== C.zoneCount ||
+          raw[6] !== (C.channelCount & 255) || raw[7] !== (C.channelCount >>> 8) ||
+          raw[11] !== 0 || crc16(raw.subarray(0, crcAt)) !==
+            ((raw[crcAt] << 8) | raw[crcAt + 1])) return false;
+      for (let i = 8; i < 11; i++)
+        if (raw[i] !== 255 && raw[i] >= C.zoneCount) return false;
+      for (let i = 0; i < C.channelCount; i++) {
+        const zone = raw[C.zoneMapHeader + i];
+        if (zone !== 255 && zone >= C.zoneCount) return false;
+      }
+      return true;
+    }
+    function createZoneMapSector() {
+      const sector = new Uint8Array(C.sector).fill(0xFF);
+      const raw = sector.subarray(0, C.zoneMapDataSize);
+      raw.set([0x5A,0x4D,0x41,0x50,C.zoneMapVersion,C.zoneCount,
+        C.channelCount & 255,C.channelCount >>> 8,255,255,255,0], 0);
+      const crcAt = C.zoneMapDataSize - 2;
+      const crc = crc16(raw.subarray(0, crcAt));
+      raw[crcAt] = crc >>> 8; raw[crcAt+1] = crc & 255;
+      return sector;
+    }
+    function zoneForChannel(index) {
+      if (!loadedZoneMap || !loadedZoneMapValid) return 255;
+      return loadedZoneMap[C.zoneMapHeader + index];
+    }
     function channelEmpty(raw) { return raw[0] === 0xFF || bcdDecode(raw, 0) === 0; }
     function channelName(raw) {
       let s = "";
@@ -602,8 +642,12 @@
         const haystack = `${i+1} ${name} ${freqMHz(rx)} ${freqMHz(tx)}`.toLowerCase();
         if (query && !haystack.includes(query)) continue;
         const row = document.createElement("tr");
-        const fields = [String(i+1), empty ? "(vacío)" : name, empty ? "" : freqMHz(rx),
-          empty ? "" : freqMHz(tx), empty ? "" : ["FM","AM","USB","LSB"][(raw[14] >>> 4) & 3] || "?"];
+        const zone = zoneForChannel(i);
+        const zoneLabel = zone === 255 ? "—" :
+          (loadedZones ? zoneName(loadedZones, zone) : "") || `Zona ${zone+1}`;
+        const fields = [String(i+1), empty ? "(vacío)" : name, zoneLabel,
+          empty ? "" : freqMHz(rx), empty ? "" : freqMHz(tx),
+          empty ? "" : ["FM","AM","USB","LSB"][(raw[14] >>> 4) & 3] || "?"];
         for (const text of fields) {
           const td = document.createElement("td"); td.textContent = text; row.append(td);
         }
@@ -616,7 +660,7 @@
       $("channelCount").textContent = `${used} canales ocupados; mostrando ${shown}.`;
       if (!shown) {
         const row = document.createElement("tr"), cell = document.createElement("td");
-        cell.colSpan = 6; cell.textContent = "No hay coincidencias."; row.append(cell); body.append(row);
+        cell.colSpan = 7; cell.textContent = "No hay coincidencias."; row.append(cell); body.append(row);
       }
       $("newChannel").disabled = false;
     }
@@ -633,6 +677,13 @@
       $("editScrambler").checked = !!(raw[12] & 8);
       $("editSquelch").value = String(raw[16] & 15);
       $("editScan").checked = !!(raw[15] & 4);
+      const zoneSelect = $("editZone");
+      zoneSelect.replaceChildren(new Option("Sin zona", "255"));
+      for (let i = 0; i < C.zoneCount; i++) {
+        const name = loadedZones ? zoneName(loadedZones, i) : "";
+        zoneSelect.add(new Option(name || `Zona ${i+1}`, String(i)));
+      }
+      $("editZone").value = String(zoneForChannel(index));
       setToneSelect($("editRxTone"), raw, 8, 10);
       setToneSelect($("editTxTone"), raw, 9, 11);
       $("deleteChannel").disabled = channelEmpty(raw);
@@ -655,7 +706,7 @@
       raw.fill(0, 20, 32); raw.set(name, 20);
       return raw;
     }
-    async function saveChannel(index, record) {
+    async function saveChannel(index, record, zone) {
       const addr = index * C.channelSize;
       const sectorBase = Math.floor(addr / C.sector) * C.sector;
       const offset = addr - sectorBase;
@@ -664,6 +715,16 @@
         const sector = await cps.readRange(sectorBase, C.sector);
         sector.set(record, offset);
         await cps.writeSector(sectorBase, sector);
+        const readMap = await cps.readRange(C.zoneMapBase, C.sector);
+        const mapSector = decodeZoneMap(readMap) ? readMap : createZoneMapSector();
+        mapSector[C.zoneMapHeader + index] = zone;
+        const mapRecord = mapSector.subarray(0, C.zoneMapDataSize);
+        const crcAt = C.zoneMapDataSize - 2;
+        const crc = crc16(mapRecord.subarray(0, crcAt));
+        mapRecord[crcAt] = crc >>> 8; mapRecord[crcAt+1] = crc & 255;
+        await cps.writeSector(C.zoneMapBase, mapSector);
+        loadedZoneMap = mapSector;
+        loadedZoneMapValid = true;
       });
       channelData.set(record, addr);
       renderChannels();
@@ -671,7 +732,7 @@
     }
     async function deleteChannel(index) {
       if (!confirm(`¿Borrar la memoria ${index+1}?`)) return;
-      await saveChannel(index, new Uint8Array(C.channelSize).fill(0xFF));
+      await saveChannel(index, new Uint8Array(C.channelSize).fill(0xFF), 255);
     }
 
     function renderZones(data) {
@@ -685,6 +746,7 @@
         row.append(title, input); container.append(row);
       }
       $("saveZones").disabled = false;
+      renderChannels();
     }
     function zoneName(data, index) {
       const start = index * C.zoneStride; let out = "";
@@ -798,15 +860,26 @@
       await withCps(async cps => {
         channelData = await cps.readRange(C.channelBase, C.channelBytes,
           (n,total) => setStatus("channelStatus", `Leyendo ${Math.floor(n*100/total)}%…`));
+        loadedZones = await cps.readRange(C.zoneBase, C.sector);
+        loadedZoneMap = await cps.readRange(C.zoneMapBase, C.sector);
+        loadedZoneMapValid = decodeZoneMap(loadedZoneMap);
       });
       renderChannels();
       setStatus("channelStatus", "Lectura completada.");
     }
     async function loadZones() {
-      setStatus("zoneStatus", "Leyendo sector de zonas…");
-      loadedZones = await withCps(cps => cps.readRange(C.zoneBase, C.sector));
+      setStatus("zoneStatus", "Leyendo nombres y asignaciones de zonas…");
+      const data = await withCps(async cps => ({
+        names: await cps.readRange(C.zoneBase, C.sector),
+        map: await cps.readRange(C.zoneMapBase, C.sector)
+      }));
+      loadedZones = data.names;
+      loadedZoneMap = data.map;
+      loadedZoneMapValid = decodeZoneMap(loadedZoneMap);
       renderZones(loadedZones);
-      setStatus("zoneStatus", "Zonas leídas.");
+      setStatus("zoneStatus", loadedZoneMapValid
+        ? "Nombres y asignaciones de zonas leídos."
+        : "Nombres leídos; no hay una tabla canal-zona válida todavía.");
     }
     async function saveZones() {
       if (!loadedZones) throw new Error("Primero lee las zonas.");
@@ -828,6 +901,7 @@
         await cps.writeSector(C.zoneBase, sector);
         loadedZones = sector;
       });
+      renderChannels();
       setStatus("zoneStatus", "Nombres de zonas guardados y verificados.");
     }
     async function loadSatellites() {
@@ -859,18 +933,20 @@
       return btoa(binary);
     }
     async function backupData() {
-      setStatus("channelStatus", "Creando backup de canales, zonas y satélites…");
+      setStatus("channelStatus", "Creando backup de canales, nombres, asignaciones y satélites…");
       const backup = await withCps(async cps => ({
         model:"RT-950 Pro",
         createdAt:new Date().toISOString(),
         channels:await cps.readRange(C.channelBase, C.channelBytes,
           (n,total) => setStatus("channelStatus", `Backup: canales ${Math.floor(n*100/total)}%…`)),
         zones:await cps.readRange(C.zoneBase, C.sector),
+        zoneMap:await cps.readRange(C.zoneMapBase, C.sector),
         satellites:await cps.readRange(C.satelliteBase, C.sector)
       }));
       const json = JSON.stringify({
         model:backup.model, createdAt:backup.createdAt,
         channels:base64(backup.channels), zones:base64(backup.zones),
+        zoneMap:base64(backup.zoneMap),
         satellites:base64(backup.satellites)
       }, null, 2);
       downloadBlob(`rt950-backup-${new Date().toISOString().slice(0,10)}.json`,
@@ -1010,7 +1086,7 @@
       try {
         const record = channelFromForm();
         $("channelDialog").close();
-        await saveChannel(channelEditIndex, record);
+        await saveChannel(channelEditIndex, record, Number($("editZone").value));
       } catch (e2) { setStatus("channelStatus", e2.message, true); }
     });
     $("cancelChannel").addEventListener("click", () => $("channelDialog").close());

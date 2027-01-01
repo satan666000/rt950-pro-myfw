@@ -24,6 +24,7 @@
 #include "drivers/bk4829.h"
 #include "drivers/flash_crc.h"
 #include "drivers/flash_layout.h"
+#include "app/zone_map.h"
 #include "at32f403a.h"
 
 #include <string.h>
@@ -56,6 +57,9 @@ static int cps_range_allowed(uint32_t addr, uint32_t len)
         return 1;
     if (addr >= FLASH_ADDR_ZONE_NAMES &&
         addr + len <= FLASH_ADDR_ZONE_NAMES + FLASH_SECTOR_SIZE)
+        return 1;
+    if (addr >= FLASH_ADDR_ZONE_MEMBERSHIP &&
+        addr + len <= FLASH_ADDR_ZONE_MEMBERSHIP + FLASH_SECTOR_SIZE)
         return 1;
     if (addr >= FLASH_ADDR_SATELLITE_CONFIG &&
         addr + len <= FLASH_ADDR_SATELLITE_CONFIG + FLASH_SECTOR_SIZE)
@@ -205,8 +209,12 @@ static void cps_handle_command(uint8_t cmd, const uint8_t *payload,
     }
 
     case CPS_CMD_READ_END:
-    case CPS_CMD_WRITE_END:
         /* Session complete - return to idle */
+        cps_state = CPS_STATE_DONE;
+        break;
+
+    case CPS_CMD_WRITE_END:
+        zone_map_init();
         cps_state = CPS_STATE_DONE;
         break;
 

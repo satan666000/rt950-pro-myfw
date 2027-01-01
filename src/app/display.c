@@ -24,6 +24,8 @@
 #include "app/power.h"
 #include "app/settings.h"
 #include "app/menu.h"
+#include "app/zone_browser.h"
+#include "app/spectrum.h"
 #include "app/freq_entry.h"
 #include "app/aprs.h"
 #include "app/bluetooth.h"
@@ -432,6 +434,18 @@ static void main_screen_incremental(void);
 
 void display_update(void)
 {
+    if (spectrum_is_active()) {
+        spectrum_poll();
+        return;
+    }
+
+    if (zone_browser_is_active()) {
+        sec_prev_menu = 0;
+        sec_invalidate();
+        zone_browser_draw();
+        return;
+    }
+
     /* Menu overlay takes priority regardless of display mode */
     if (menu_get_state() != MENU_STATE_CLOSED) {
         sec_menu_draw();

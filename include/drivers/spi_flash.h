@@ -56,10 +56,10 @@
  *  0x000000-0x007FFF    32 KB    Channel Memory (990 channels)
  *  0x008000-0x008FFF     4 KB    Channel Config (wear-leveled)
  *  0x009000-0x009FFF     4 KB    VFO/Scan Settings (wear-leveled)
- *  0x00A000-0x00AFFF     4 KB    Supplementary Settings + Zone Names
+ *  0x00A000-0x00AFFF     4 KB    Supplementary Settings
  *  0x00B000-0x00BFFF     4 KB    Extended Radio Settings (wear-leveled)
- *  0x00C000-0x00CFFF     4 KB    (Reserved)
- *  0x00D000-0x00DFFF     4 KB    Zone Channel Map
+ *  0x00C000-0x00CFFF     4 KB    Ten verified zone names
+ *  0x00D000-0x00DFFF     4 KB    Legacy OEM zone map (unverified/unused)
  *  0x00E000-0x00EFFF     4 KB    VFO/Channel Select (wear-leveled)
  *  0x00F000-0x00FFFF     4 KB    Calibration / Tuning Data
  *  0x010000-0x010FFF     4 KB    System Config (wear-leveled)
@@ -74,7 +74,8 @@
  *  0x199E80-0x1C3FFF   168 KB    CJK Font Medium (24 B/glyph)
  *  0x1C3C40-0x1C40FF     1 KB    ASCII Font Medium (12 B/glyph)
  *  0x1CCF00-0x1D3FFF    29 KB    Large Display Font (988 B/glyph)
- *  0x1D4000-0x1FEFFF   172 KB    (Reserved/Free)
+ *  0x1D4000-0x1FDFFF   168 KB    (Reserved/Free)
+ *  0x1FE000-0x1FEFFF     4 KB    Custom zone membership and active zones
  *  0x1FF000-0x1FFFFF     4 KB    Custom satellite preset table
  *  ---------------------------------------------------------------
  * -------------------------------------------------------------------- */
@@ -134,16 +135,15 @@
  *
  * 0xA000: 32 bytes - basic radio config (band settings, etc.)
  * 0xA020: 8 bytes  - additional parameters
- * 0xA200: Zone name table (16 entries x 16 bytes, 12 bytes name + padding)
  */
 #define FLASH_SUPPL_BASE            0x00A000
 #define FLASH_SUPPL_MAIN_SIZE       0x20        /* 32 bytes at 0xA000 */
 #define FLASH_SUPPL_AUX_OFFSET      0x0020      /* 8 bytes at 0xA020 */
 #define FLASH_SUPPL_AUX_SIZE        0x08
-#define FLASH_ZONE_NAME_BASE        0x00A200
+#define FLASH_ZONE_NAME_BASE        0x00C000
 #define FLASH_ZONE_NAME_ENTRY_SIZE  0x10        /* 16 bytes per zone */
 #define FLASH_ZONE_NAME_LEN         12
-#define FLASH_ZONE_MAX_COUNT        16
+#define FLASH_ZONE_MAX_COUNT        10
 
 /* === Extended Radio Settings: 0x00B000 - 0x00BFFF ===
  *
@@ -160,10 +160,10 @@
 #define FLASH_EXTCFG_MAX_SLOTS      25
 #define FLASH_EXTCFG_CRC_OFFSET     0x9E
 
-/* === Zone Channel Map: 0x00D000 - 0x00DFFF ===
+/* === Legacy OEM Zone Map: 0x00D000 - 0x00DFFF (unverified / unused) ===
  *
- * Maps zone/channel indices to display names.
- * Entries at 0xD200 + (index+1) x 16, 12 bytes per entry.
+ * These reverse-engineered notes are not used by the custom firmware. The
+ * persistent custom channel-membership map lives at 0x1FE000 instead.
  */
 #define FLASH_ZONEMAP_BASE          0x00D000
 #define FLASH_ZONEMAP_DATA_OFFSET   0x0200

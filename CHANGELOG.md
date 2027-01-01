@@ -2,6 +2,23 @@
 
 All notable changes to the RT-950 Pro custom firmware are documented here.
 
+## [0.2.9] - 2027-01-01
+
+### Added
+- Persistent per-channel zone assignments, per-VFO zone selection, and
+  zone-filtered memory scanning.
+- CPS editing and backup of channel-zone assignments.
+- On-radio band scope with incremental sweeps and normal keypad/encoder events.
+
+### Fixed
+- Avoid using an uninitialized receive VFO when cross-band duplex has no signal.
+- Prevent dual-watch, cross-band repeat, and PTT from interfering with the band
+  scope.
+
+### Validation
+- Firmware build and host-side tests pass. Not validated on a physical radio;
+  this release remains a pre-release.
+
 ## [0.2.8] - 2027-01-01
 
 ### Added

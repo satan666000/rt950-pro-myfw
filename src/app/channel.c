@@ -22,6 +22,7 @@
 
 #include "app/channel.h"
 #include "drivers/spi.h"
+#include "app/zone_map.h"
 #include "app/vfo.h"
 
 #include <string.h>
@@ -345,7 +346,17 @@ uint16_t channel_find_next(uint16_t start_ch, int8_t direction)
 
 uint16_t channel_find_next_scannable(uint16_t start_ch, int8_t direction)
 {
+    return channel_find_next_scannable_in_zone(start_ch, direction,
+                                               ZONE_MAP_ALL);
+}
+
+uint16_t channel_find_next_scannable_in_zone(uint16_t start_ch,
+                                             int8_t direction,
+                                             uint8_t zone)
+{
     if (direction == 0)
+        return 0xFFFF;
+    if (zone != ZONE_MAP_ALL && zone >= ZONE_MAP_ZONE_COUNT)
         return 0xFFFF;
 
     uint16_t ch = start_ch;
@@ -364,7 +375,8 @@ uint16_t channel_find_next_scannable(uint16_t start_ch, int8_t direction)
         /* Check scan-add: bit 2 of byte 15 */
         uint8_t flags;
         spi_flash_read(ch_flash_addr(ch) + OFF_SCAN_FLAGS, &flags, 1);
-        if ((flags >> 2) & 0x01)
+        if (((flags >> 2) & 0x01) &&
+            (zone == ZONE_MAP_ALL || zone_map_get_channel(ch) == zone))
             return ch;
     }
     return 0xFFFF;

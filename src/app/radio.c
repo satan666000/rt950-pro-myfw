@@ -42,6 +42,8 @@
 #include "app/keypad.h"
 #include "app/menu.h"
 #include "app/freq_entry.h"
+#include "app/zone_browser.h"
+#include "app/spectrum.h"
 #include "app/fm_radio.h"
 #include "app/am_radio.h"
 #include "app/scanner.h"
@@ -408,7 +410,7 @@ void radio_set_modulation(radio_vfo_t v, radio_mod_t mod)
 
 void radio_ptt_on(void)
 {
-    if (transmitting) return;
+    if (transmitting || spectrum_is_active()) return;
 
     const vfo_state_t *vs = vfo_get_state(vfo_get_active());
     uint32_t tx_freq = vfo_get_tx_freq(vfo_get_active());
@@ -577,7 +579,7 @@ radio_vfo_t radio_get_rx_vfo(void)
 
 void radio_dual_watch_poll(void)
 {
-    if (transmitting) return;
+    if (transmitting || spectrum_is_active()) return;
 
     const settings_t *s = settings_get();
     if (!s->dual_watch) {
@@ -621,7 +623,7 @@ void radio_dual_watch_poll(void)
  *
  *  Function codes (from CPS PF1/PF2 settings):
  *    0 = None, 1 = Scan, 2 = FM Radio, 3 = Monitor (squelch open),
- *    4 = Flashlight, 5 = Reverse, 6 = Mem Scan, 7 = Alarm
+ *    4 = Flashlight, 5 = Reverse, 6 = Mem Scan, 7 = Alarm, 8 = Spectrum
  * ===========================================================================*/
 
 static void action_dispatch(uint8_t func_code)
@@ -655,6 +657,9 @@ static void action_dispatch(uint8_t func_code)
         else
             am_radio_enter(AM_BAND_MW);
         break;
+    case 8:  /* Spectrum analyzer */
+        spectrum_enter(vfo_get_state(vfo_get_active())->chip);
+        break;
     default:
         break;
     }
@@ -665,6 +670,24 @@ static void action_dispatch(uint8_t func_code)
 void radio_handle_key(uint8_t key, uint8_t event_type)
 {
     uint8_t digit;
+
+    /* Zone selector overlay */
+    if (zone_browser_is_active()) {
+        if (event_type == KEY_EVT_PRESS)
+            zone_browser_handle_key(key);
+        return;
+    }
+
+    if (spectrum_is_active()) {
+        if (event_type == KEY_EVT_PRESS)
+            spectrum_handle_key(key);
+        if (!spectrum_is_active()) {
+            vfo_apply(RADIO_VFO_A);
+            vfo_apply(RADIO_VFO_B);
+            vfo_apply(vfo_get_active());
+        }
+        return;
+    }
 
     /* Priority 1: Menu active -> delegate all keys */
     if (menu_get_state() != MENU_STATE_CLOSED) {
@@ -789,6 +812,16 @@ void radio_handle_encoder(int8_t direction)
 {
     if (!direction)
         return;
+
+    if (zone_browser_is_active()) {
+        zone_browser_handle_encoder(direction);
+        return;
+    }
+
+    if (spectrum_is_active()) {
+        spectrum_handle_encoder(direction);
+        return;
+    }
 
     /* Menu active -> scroll / adjust */
     if (menu_get_state() != MENU_STATE_CLOSED) {

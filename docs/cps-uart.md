@@ -155,7 +155,8 @@ handshake responds with command `R` and the model string `RT-950`.
 The custom client requests at most 128 data bytes per read. Writes contain a
 three-byte big-endian flash address and data, and erases operate on 4 KB
 sectors. The custom firmware restricts access to channel memory
-(`0x000000-0x007FFF`), the zone-name sector (`0x00C000-0x00CFFF`), and the
-satellite preset sector (`0x1FF000-0x1FFFFF`). The browser preserves sectors
-when updating records and verifies writes by reading them back. Satellite
-presets are loaded at radio startup; see [Browser CPS](cps-web.md).
+(`0x000000-0x007FFF`), the zone-name sector (`0x00C000-0x00CFFF`), the
+zone-membership sector (`0x1FE000-0x1FEFFF`), and the satellite preset sector
+(`0x1FF000-0x1FFFFF`). The browser preserves sectors when updating records and
+verifies writes by reading them back. Satellite presets are loaded at radio
+startup; see [Browser CPS](cps-web.md).

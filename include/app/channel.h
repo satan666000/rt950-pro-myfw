@@ -88,4 +88,9 @@ uint16_t channel_find_next(uint16_t start_ch, int8_t direction);
 /* Find next channel in scan list from start_ch. */
 uint16_t channel_find_next_scannable(uint16_t start_ch, int8_t direction);
 
+/* Find next scannable channel in a zone, or in all channels for ZONE_MAP_ALL. */
+uint16_t channel_find_next_scannable_in_zone(uint16_t start_ch,
+                                             int8_t direction,
+                                             uint8_t zone);
+
 #endif /* APP_CHANNEL_H */
